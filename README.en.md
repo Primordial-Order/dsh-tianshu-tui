@@ -36,7 +36,7 @@ It is a **presentation-only plugin**: agent state comes from the session event s
 | Component | Currently validated version |
 |---|---|
 | Node.js | `>=24.9.0` |
-| Package manager | [`pnpm`](https://pnpm.io/installation), available through `corepack enable` |
+| Package manager | [`pnpm`](https://pnpm.io/installation) installs the plugin (the host profile resolves its dependencies; enable with `corepack enable`). **Repo development and CI use `npm`; `package-lock.json` is the only lockfile** |
 | DeepSeek Harness | `@deepseek-ai/dsh@0.2.2-rc.5`, the version npm `latest` resolves to (`next` already points at the incompatible `0.3.0-rc.1`) |
 | This plugin | `@huiliyi37/dsh-tianshu-tui@1.0.0-rc.10` |
 

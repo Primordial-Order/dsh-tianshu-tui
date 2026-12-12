@@ -37,7 +37,7 @@
 | 组件 | 当前验证版本 |
 |---|---|
 | Node.js | `>=24.9.0` |
-| 包管理器 | [`pnpm`](https://pnpm.io/installation)，可由 `corepack enable` 启用 |
+| 包管理器 | 装插件用 [`pnpm`](https://pnpm.io/installation)（宿主 profile 解析依赖，可由 `corepack enable` 启用）；**仓库开发与 CI 用 `npm`，`package-lock.json` 是唯一锁** |
 | DeepSeek Harness | `@deepseek-ai/dsh@0.2.2-rc.5`（npm `latest` 指向该版本；`next` 已指向不兼容的 `0.3.0-rc.1`） |
 | 本插件 | `@huiliyi37/dsh-tianshu-tui@1.0.0-rc.10` |
 
