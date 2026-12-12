@@ -94,10 +94,21 @@ export function glanceStatusSegments(input: FormatGlanceBarInput): string[] {
  * @param input - metrics 输入；仅组装已提供的段（cost 有值即显示；turn 只在 density full 档）。
  * @returns 无色段文本列表，按固定顺序。
  */
-export function glanceMetricsSegments(input: FormatGlanceBarInput): string[] {
+/** 缓存命中率高于此值视为「无异常」：诊断量按异常上报，正常状态不占常驻宽度。 */
+const CACHE_NOISE_RATE = 0.995
+
+/**
+ * 指标类段的唯一组装处（glanceMetricsSegments 与 glanceBarSegments 共用）。
+ * 抽出的原因：line1（状态）与 line2（指标）拆分时曾各拄一份实现，改阈值需同时改两处，
+ * 落地时一旦漏改，两行显示规则就会分叉。
+ */
+function metricsSegs(input: FormatGlanceBarInput): string[] {
   const hidden = new Set(input.hideSegments ?? [])
   const segs: string[] = []
-  if (input.cacheHitRate !== undefined && !hidden.has('cache')) segs.push(`缓存 ${Math.round(input.cacheHitRate * 100)}%`)
+  // 正常状态（命中率拉满）不说：诊断量只在异常/退化时占宽度。
+  if (input.cacheHitRate !== undefined && !hidden.has('cache') && input.cacheHitRate < CACHE_NOISE_RATE) {
+    segs.push(`缓存 ${Math.round(input.cacheHitRate * 100)}%`)
+  }
   if (input.contextRatio !== undefined && !hidden.has('context')) {
     const warn = input.contextRatio >= CONTEXT_WARN_RATIO
     const label = `${warn ? '⚠' : ''}上下文 ${Math.round(input.contextRatio * 100)}%`
@@ -117,6 +128,11 @@ export function glanceMetricsSegments(input: FormatGlanceBarInput): string[] {
   return segs
 }
 
+/** 指标段组装（行 2 指标行的数据源）。 */
+export function glanceMetricsSegments(input: FormatGlanceBarInput): string[] {
+  return metricsSegs(input)
+}
+
 /**
  * 段组装（纯函数；返回 ANSI 段列表，外层按 ` · ` 拼接）。
  * @param input - metrics 输入；仅组装已提供的段（cost 有值即显示；turn 只在 density full 档）。
@@ -128,23 +144,8 @@ export function glanceBarSegments(input: FormatGlanceBarInput): string[] {
   if (input.preset !== undefined && input.preset !== '') segs.push(input.preset)
   if (input.modelName !== undefined) segs.push(input.modelName)
   if (input.effort !== undefined && !hidden.has('effort')) segs.push(`◎${input.effort}`)
-  if (input.cacheHitRate !== undefined && !hidden.has('cache')) segs.push(`缓存 ${Math.round(input.cacheHitRate * 100)}%`)
-  if (input.contextRatio !== undefined && !hidden.has('context')) {
-    const warn = input.contextRatio >= CONTEXT_WARN_RATIO
-    const label = `${warn ? '⚠' : ''}上下文 ${Math.round(input.contextRatio * 100)}%`
-    segs.push(input.contextBar === false
-      ? label
-      : `${label} ${formatContextBar(input.contextRatio, input.ascii === true)}`)
-  }
-  if (input.tokens !== undefined && !hidden.has('tokens')) {
-    const t = `${formatTokenCount(input.tokens.used)}/${formatTokenCount(input.tokens.max)}`
-    segs.push(input.ascii ? `[${t}]` : `◧ ${t}`)
-  }
-  if (input.elapsedMs !== undefined && !hidden.has('elapsed')) segs.push(formatElapsedHuman(input.elapsedMs))
-  if (input.cost !== undefined && !hidden.has('cost')) segs.push(`$${input.cost}`)
-  if (input.density === 'full') {
-    if (input.turnCount !== undefined) segs.push(`#${input.turnCount}`)
-  }
+  // 指标段复用唯一实现——缓存阈值等规则只在一处定义（见 metricsSegs）。
+  segs.push(...metricsSegs(input))
   if (input.stalled) segs.push('停滞')
   return segs
 }

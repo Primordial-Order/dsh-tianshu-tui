@@ -112,6 +112,24 @@ describe('glanceBarSegments', () => {
     expect(text).toContain('缓存 30%')
   })
 
+  it('cache 命中率 ≥99.5% → 静默不渲染（正常状态不占常驻宽度）', () => {
+    expect(plain(glanceBarSegments(base({ cacheHitRate: 1 }))).join(' · ')).not.toContain('缓存')
+    expect(plain(glanceBarSegments(base({ cacheHitRate: 0.998 }))).join(' · ')).not.toContain('缓存')
+  })
+
+  it('cache 命中率低于阈值 → 仍渲染百分比（异常/退化信号不隐藏）', () => {
+    expect(plain(glanceBarSegments(base({ cacheHitRate: 0.87 }))).join(' · ')).toContain('缓存 87%')
+  })
+
+  it('两处段组装共用同一缓存阈值（去重后不得分叉）', () => {
+    const high = base({ cacheHitRate: 1 })
+    expect(plain(glanceMetricsSegments(high)).join(' · ')).not.toContain('缓存')
+    expect(plain(glanceBarSegments(high)).join(' · ')).not.toContain('缓存')
+    const low = base({ cacheHitRate: 0.87 })
+    expect(plain(glanceMetricsSegments(low)).join(' · ')).toContain('缓存 87%')
+    expect(plain(glanceBarSegments(low)).join(' · ')).toContain('缓存 87%')
+  })
+
   it('effort：model 段后追加 effort 段（◎ 前缀紧凑显示）', () => {
     const segs = plain(glanceBarSegments(base({ effort: 'max' }))).join(' · ')
     expect(segs).toContain('◎max')
