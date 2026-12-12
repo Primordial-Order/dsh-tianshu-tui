@@ -684,14 +684,21 @@ export class TuiApp {
   private projectionDisposer: (() => void) | null = null
   /** T5：紧凑渲染模式（/density 切换）——工具卡仅标题行。 */
   private compactMode = false
-  /** reasoning 流缓冲（reasoning-delta 累积）；段结束 commitReasoningBlock 落底清空。 */
-  private reasoningText = ''
-  /** 当前推理段起点（首个 reasoning-delta 的事件时间，Unix epoch ms）；live/落底耗时数据源。 */
-  private reasoningStartedAt: number | null = null
-  /** 最近一次已落底推理块（折叠头行 + 保留全文；Ctrl+O 展开查看）。会话切换清理。 */
-  private lastReasoningBlock: { text: string; elapsedMs?: number } | null = null
-  /** Ctrl+O 展开/收起最近推理块（live 区展示全文；scrollback 保持折叠头行）。 */
-  private reasoningExpanded = false
+  /**
+   * 推理段落的全部可变状态（第 0 波聚合）：把原先散落在 4 个字段里的
+   * 「当前段缓冲 / 段起点 / 最近落底块 / 展开态」收进单一所有权边界。
+   * 目的是让将来的抽取只需搬一个对象，而不是搬 4 个字段 + 37 处引用。
+   */
+  private readonly reasoning = {
+    /** 流缓冲（reasoning-delta 累积）；段结束 commitReasoningBlock 落底清空。 */
+    text: '',
+    /** 当前推理段起点（首个 reasoning-delta 的事件时间，Unix epoch ms）；live/落底耗时数据源。 */
+    startedAt: null as number | null,
+    /** 最近一次已落底推理块（折叠头行 + 保留全文；Ctrl+O 展开查看）。会话切换清理。 */
+    lastBlock: null as { text: string; elapsedMs?: number } | null,
+    /** Ctrl+O 展开/收起最近推理块（live 区展示全文；scrollback 保持折叠头行）。 */
+    expanded: false,
+  }
 
   /**
    * 本轮 step 是否已为首个文本 delta 做过同步穿透渲染。
@@ -2579,8 +2586,8 @@ export class TuiApp {
     }
     // 跨会话残留清理：推理缓冲、最近推理块与进行中卡标题缓存都是会话内状态。
     this.discardReasoning()
-    this.lastReasoningBlock = null
-    this.reasoningExpanded = false
+    this.reasoning.lastBlock = null
+    this.reasoning.expanded = false
     this.pendingCallTitles.clear()
     // 会话级授权（t 键工具白名单 + p 键命令前缀白名单）同为会话内状态——切换即复位。
     this.approval.clearSessionGrants()
@@ -3177,7 +3184,7 @@ export class TuiApp {
       inspectAny: () => this.inspect.any(),
       vimNormalEsc: () => this.inputLine.vimEnabled && this.inputLine.vimMode === 'normal',
       inAbortGrace: (now) => now - this.lastAbortAt < REWIND_DOUBLE_ESC_MS,
-      hasReasoning: () => this.reasoningText !== '' || this.lastReasoningBlock !== null,
+      hasReasoning: () => this.reasoning.text !== '' || this.reasoning.lastBlock !== null,
       hasPendingToolCard: () => this.latestPendingToolCall() !== undefined,
       hasImages: () => this.inputLine.images.length > 0,
       hasQueuedSubmits: () => this.submitQueue.size() > 0,
@@ -3237,7 +3244,7 @@ export class TuiApp {
       inspectClose: () => { this.inspect.dispatch({ type: 'close' }) },
       rewindSession: () => { this.rewindSession() },
       toggleReasoning: () => {
-        this.reasoningExpanded = !this.reasoningExpanded
+        this.reasoning.expanded = !this.reasoning.expanded
         this.renderBatcher.schedule()
       },
       openExternalEditor: () => { this.openExternalEditor() },
@@ -3362,7 +3369,7 @@ export class TuiApp {
   private rerenderHistory(): void {
     if (this.disposed || (this.overlay !== null && this.overlay.activeId() !== null)) return
     // 主题切换重建屏幕期间，不得把此前已折叠的 live 推理块带回全文展开态。
-    this.reasoningExpanded = false
+    this.reasoning.expanded = false
     this.commit.reset()
     this.live.reset()
     this.stdout.write(`${ANSI.ERASE_SCREEN}\x1b[3J\x1b[H`)
@@ -3415,8 +3422,8 @@ export class TuiApp {
             this.renderBatcher.flushNow()
           }
         } else {
-          if (this.reasoningText === '') this.reasoningStartedAt = delta.time
-          this.reasoningText += delta.text
+          if (this.reasoning.text === '') this.reasoning.startedAt = delta.time
+          this.reasoning.text += delta.text
           this.renderBatcher.schedule()
         }
       }
@@ -3627,16 +3634,16 @@ export class TuiApp {
    * 非中止 turn/end。
    */
   private commitReasoningBlock(): void {
-    if (this.reasoningText === '') return
-    const elapsedMs = this.reasoningStartedAt === null ? undefined : Math.max(0, Date.now() - this.reasoningStartedAt)
+    if (this.reasoning.text === '') return
+    const elapsedMs = this.reasoning.startedAt === null ? undefined : Math.max(0, Date.now() - this.reasoning.startedAt)
     const lines = formatReasoningBlock({
-      text: this.reasoningText,
+      text: this.reasoning.text,
       ...(elapsedMs === undefined ? {} : { elapsedMs }),
       compact: this.compactMode,
     }, this.theme)
     // 折叠头行已落底；全文留存供 Ctrl+O 展开查看（滚动区 append-only，不可改写）。
-    this.lastReasoningBlock = { text: this.reasoningText, ...(elapsedMs === undefined ? {} : { elapsedMs }) }
-    this.reasoningExpanded = false
+    this.reasoning.lastBlock = { text: this.reasoning.text, ...(elapsedMs === undefined ? {} : { elapsedMs }) }
+    this.reasoning.expanded = false
     this.discardReasoning()
     // commitToScrollback 原子编舞内同步重绘（旧 schedule 尾沿是推理段落底时
     // 输入框缺席数帧的闪烁根因之一）。
@@ -3645,8 +3652,8 @@ export class TuiApp {
 
   /** 丢弃推理缓冲（abort / 会话切换；aborted turn 的推理不落底）。 */
   private discardReasoning(): void {
-    this.reasoningText = ''
-    this.reasoningStartedAt = null
+    this.reasoning.text = ''
+    this.reasoning.startedAt = null
   }
 
   /** 流式收尾：吐尽节流缓冲，并把 StreamRenderer 剩余 pending commit 进 scrollback。 */
@@ -3711,7 +3718,7 @@ export class TuiApp {
       agentRunning: this.liveAgent?.state.status === 'running',
       activityRunning: activityItems.some(item => item.status === 'running'),
       pendingTools: this.transcript?.view.tools.some(tool => tool.result === undefined) ?? false,
-      reasoningLive: this.reasoningText !== '' || this.reasoningExpanded,
+      reasoningLive: this.reasoning.text !== '' || this.reasoning.expanded,
     })
   }
 
@@ -3742,8 +3749,8 @@ export class TuiApp {
       taskNotice: this.taskNotice ?? '',
       gitDirty: this.gitDirty,
       apiKeyReady: this.apiKeyReady,
-      reasoningChars: this.reasoningText.length,
-      reasoningExpanded: this.reasoningExpanded,
+      reasoningChars: this.reasoning.text.length,
+      reasoningExpanded: this.reasoning.expanded,
       streamPeekChars: this.blockWriter.peek().length,
       inputValue: this.inputLine.value,
       questionPending: this.question.peek() !== null,
@@ -3893,21 +3900,21 @@ export class TuiApp {
     // 推理展开视图（Ctrl+O 切换；scrollback append-only，全文在 live 区展示）：
     // - 流式进行中：shimmer 头行 + 推理全文（替代折叠态的尾 N 行）；
     // - 已落底块：静态头行 + 全文（scrollback 只留折叠头行，展开不重复落底）。
-    if (this.reasoningExpanded) {
-      if (this.reasoningText !== '') {
+    if (this.reasoning.expanded) {
+      if (this.reasoning.text !== '') {
         const reasoningLines = formatReasoningLive({
-          text: this.reasoningText,
-          ...(this.reasoningStartedAt === null ? {} : { elapsedMs: Math.max(0, Date.now() - this.reasoningStartedAt) }),
+          text: this.reasoning.text,
+          ...(this.reasoning.startedAt === null ? {} : { elapsedMs: Math.max(0, Date.now() - this.reasoning.startedAt) }),
           tick: this.tick,
           columns: cols,
           expanded: true,
         }, theme)
         for (const line of reasoningLines) lines.push({ text: line })
         lines.push({ text: color('— ctrl+o 收起', theme.dim) })
-      } else if (this.lastReasoningBlock !== null) {
+      } else if (this.reasoning.lastBlock !== null) {
         const blockLines = formatReasoningBlock({
-          text: this.lastReasoningBlock.text,
-          ...(this.lastReasoningBlock.elapsedMs === undefined ? {} : { elapsedMs: this.lastReasoningBlock.elapsedMs }),
+          text: this.reasoning.lastBlock.text,
+          ...(this.reasoning.lastBlock.elapsedMs === undefined ? {} : { elapsedMs: this.reasoning.lastBlock.elapsedMs }),
           expanded: true,
         }, theme)
         for (const line of blockLines) lines.push({ text: line })
@@ -3919,10 +3926,10 @@ export class TuiApp {
     // ——渲染在流式文本尾巴上方（推理先于正文的事件序）。段结束由
     // handleStreamEvent 落底进 scrollback 并清缓冲，live 区随之消失。
     // 展开态已在上面渲染全文，此处跳过（避免上下双份）。
-    if (this.reasoningText !== '' && !this.reasoningExpanded) {
+    if (this.reasoning.text !== '' && !this.reasoning.expanded) {
       const reasoningLines = formatReasoningLive({
-        text: this.reasoningText,
-        ...(this.reasoningStartedAt === null ? {} : { elapsedMs: Math.max(0, Date.now() - this.reasoningStartedAt) }),
+        text: this.reasoning.text,
+        ...(this.reasoning.startedAt === null ? {} : { elapsedMs: Math.max(0, Date.now() - this.reasoning.startedAt) }),
         tick: this.tick,
         columns: cols,
         compact: compactLive,
@@ -4170,7 +4177,7 @@ export class TuiApp {
       dynamicRows + absorbedRows,
       ceiling + absorbedRows,
       skipPad,
-      this.reasoningExpanded,
+      this.reasoning.expanded,
     )
     this.dynamicRowsHighWater = next.highWater
     const padded = padDynamicRegion(lines, chromeStart, Math.max(0, next.budget - absorbedRows), rowsForLine, { pad: !skipPad })
