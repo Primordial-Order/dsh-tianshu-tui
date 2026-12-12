@@ -7,7 +7,7 @@
  * 套红绿（+ 绿 − 红，与 formatDiff 行分类一致），非 diff 代码块不受影响。
  */
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { RivetTheme } from '../src/theme.js'
 import { color } from '../src/engine/ansi.js'
 import { formatMarkdown } from '../src/format/markdown.js'
@@ -62,5 +62,35 @@ describe('formatCodeBlock diff 段红绿', () => {
     const minusRaw = lines.find(l => stripAnsi(l) === '-y = 2')
     expect(minusRaw).not.toBe(color('-y = 2', theme.error))
     expect(minusRaw).not.toBe(color('-y = 2', theme.success))
+  })
+})
+
+describe('无序列表 bullet（P1：字形走单一来源）', () => {
+  it('unicode 档：列表项用 ·，不再复用时侧问的 ◇', () => {
+    vi.stubEnv('RIVET_ASCII_UI', '0')
+    try {
+      const text = stripAnsi(
+        formatMarkdown({ text: '- 写代码\n- 改 bug', columns: 80 }, fakeTheme()).join('\n'),
+      )
+      expect(text).toContain('· 写代码')
+      expect(text).toContain('· 改 bug')
+      // 菱形家族留给「状态/事件」：正文列表不该出现侧问字形。
+      expect(text).not.toContain('◇')
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('ascii 档（RIVET_ASCII_UI=1）：列表项降级为 -', () => {
+    vi.stubEnv('RIVET_ASCII_UI', '1')
+    try {
+      const text = stripAnsi(
+        formatMarkdown({ text: '- 写代码', columns: 80 }, fakeTheme()).join('\n'),
+      )
+      expect(text).toContain('- 写代码')
+      expect(text).not.toContain('·')
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 })

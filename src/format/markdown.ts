@@ -14,6 +14,7 @@ import { hiddenLinesMarker } from './hidden-lines.js'
 import { diffLineColor, isDiffContent } from './diff.js'
 import { latexToBlock } from '../pi/latex-block.js'
 import { renderMathInText, latexToUnicode } from '../pi/latex-to-unicode.js'
+import { uiGlyphs } from '../ui-glyphs.js'
 
 // ── Types ──────────────────────────────────────────────────────
 
@@ -585,7 +586,7 @@ function formatBlock(block: Block, columns: number, theme: RivetTheme): string[]
       const items = block.items ?? block.content.split('\n')
       for (const item of items) {
         const itemAnsi = formatInlineToAnsi(parseInline(item), theme)
-        result.push(`${color('◇', theme.secondary)} ${highlightCodeLineNumber(itemAnsi, theme)}`)
+        result.push(`${color(uiGlyphs().listItem, theme.secondary)} ${highlightCodeLineNumber(itemAnsi, theme)}`)
       }
       break
     }

@@ -7,13 +7,15 @@
 
 import { useAsciiGlyphs } from './term-caps.js'
 
-/** 高频 UI chrome 的宽度稳定字形集（侧问标记与计划状态四态）。 */
+/** 高频 UI chrome 的宽度稳定字形集（侧问标记、计划状态四态、正文列表项）。 */
 export interface UiGlyphs {
   readonly sideQuestion: string
   readonly planSubmitted: string
   readonly planApproved: string
   readonly planRejected: string
   readonly planExecuted: string
+  /** 正文无序列表项：菱形家族留给状态/事件，列表不复用同一字形。 */
+  readonly listItem: string
 }
 
 const UNICODE_GLYPHS = {
@@ -22,6 +24,9 @@ const UNICODE_GLYPHS = {
   planApproved: '✓',
   planRejected: '✗',
   planExecuted: '◆',
+  // 原为硬编码 '◇' 与 sideQuestion 撞字形（同一坑第二次踩）——正文每个列表项
+  // 都会画一个与「侧问」相同的符号。改用宽点号，菱形只归状态/事件。
+  listItem: '·',
 } as const satisfies UiGlyphs
 
 const ASCII_GLYPHS = {
@@ -30,6 +35,7 @@ const ASCII_GLYPHS = {
   planApproved: '+',
   planRejected: 'x',
   planExecuted: '*',
+  listItem: '-',
 } as const satisfies UiGlyphs
 
 /**
