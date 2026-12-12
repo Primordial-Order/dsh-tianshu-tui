@@ -34,6 +34,7 @@ import UserApproval from '@deepseek-ai/dsh-user-approval'
 import UserQuestions from '@deepseek-ai/dsh-user-questions'
 import Llm from '@deepseek-ai/dsh-llm'
 import * as LlmReplay from '@deepseek-ai/dsh-llm-replay'
+import SessionDataPersisted from '@deepseek-ai/dsh-session-data-persisted'
 import SessionStore from '@deepseek-ai/dsh-session-store'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import SessionProjection from '@deepseek-ai/dsh-session-projection'
@@ -168,6 +169,10 @@ async function boot(opts?: { withGoalSubagent?: boolean }): Promise<Booted> {
     // goals/subagents 是 tui-runner 的可选服务（不进 inject，缺失时经 reflect
     // 读 undefined 后降级）：本组合覆盖 /goal 与委派树，故装配 goal/subagent
     // 插件；withGoalSubagent=false 的场景验证缺席时仍能激活。
+    // 0.3.0：SessionStore 消费 sessionData 服务，该服务由 session-data-persisted 提供。
+    // 未挂这行时 SessionStore 的 inject 永不满足，Loader 永久 pending（案例 10s 超时）。
+    '- id: session-data-persisted',
+    "  name: '@deepseek-ai/dsh-session-data-persisted'",
     '- id: sessions',
     "  name: '@deepseek-ai/dsh-session-store'",
     '- id: session-projections',
@@ -215,6 +220,7 @@ async function boot(opts?: { withGoalSubagent?: boolean }): Promise<Booted> {
     ['@deepseek-ai/dsh-user-questions', UserQuestions],
     ['@deepseek-ai/dsh-llm', Llm],
     ['@deepseek-ai/dsh-llm-replay', LlmReplay],
+    ['@deepseek-ai/dsh-session-data-persisted', SessionDataPersisted],
     ['@deepseek-ai/dsh-session-store', SessionStore],
     ['@deepseek-ai/dsh-session-projection', SessionProjection],
     ['@deepseek-ai/dsh-agent', AgentRegistry],
