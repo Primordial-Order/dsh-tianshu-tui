@@ -193,8 +193,8 @@ HTTP_PROXY=http://127.0.0.1:7890 HTTPS_PROXY=http://127.0.0.1:7890 \
 尚未带自更新的旧装（`0.1.0-rc.6` 及更早）需手动一次：
 
 ```sh
-npx -y @deepseek-ai/dsh@next plugin --profile tui add @huiliyi37/dsh-tianshu-tui
-npx -y @deepseek-ai/dsh@next --profile tui
+npx -y @deepseek-ai/dsh@0.2.2-rc.5 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
+npx -y @deepseek-ai/dsh@0.2.2-rc.5 --profile tui
 ```
 
 ## 发版后检查清单

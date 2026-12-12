@@ -39,11 +39,13 @@ if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) {
 }
 
 function Invoke-Dsh([string[]]$Args) {
-  # 当前适配 0.2.2-rc.3：显式跟随 @next，避免落到旧全局 CLI 或仍停在 0.2.2-rc.1 的 latest。
+  # 宿主版本显式钉到本版实测的 0.2.2-rc.5。npm 的 next 通道已漂到 0.3.0-rc.1，
+  # 它落在本包 engines.dsh 声明的 0.2.2 补丁线（>=0.2.2-rc.3 <0.3.0-0）之外，
+  # 装上会被宿主兼容门直接拒绝——所以这里不跟随漂移的 tag。
   if (Get-Command pnpm -ErrorAction SilentlyContinue) {
-    & pnpm dlx @deepseek-ai/dsh@next @Args
+    & pnpm dlx @deepseek-ai/dsh@0.2.2-rc.5 @Args
   } else {
-    & npx -y pnpm dlx @deepseek-ai/dsh@next @Args
+    & npx -y pnpm dlx @deepseek-ai/dsh@0.2.2-rc.5 @Args
   }
   if ($LASTEXITCODE -ne 0) { Die "官方 CLI 调用失败（exit $LASTEXITCODE）。网络问题可换镜像：`$env:NPM_CONFIG_REGISTRY='https://registry.npmjs.org' 后重跑" }
 }
@@ -51,9 +53,9 @@ function Invoke-Dsh([string[]]$Args) {
 # 不 Die 的变体：调用方按 LASTEXITCODE 自行处理。
 function Invoke-DshNoDie([string[]]$Args) {
   if (Get-Command pnpm -ErrorAction SilentlyContinue) {
-    & pnpm dlx @deepseek-ai/dsh@next @Args
+    & pnpm dlx @deepseek-ai/dsh@0.2.2-rc.5 @Args
   } else {
-    & npx -y pnpm dlx @deepseek-ai/dsh@next @Args
+    & npx -y pnpm dlx @deepseek-ai/dsh@0.2.2-rc.5 @Args
   }
 }
 
@@ -89,7 +91,7 @@ if ($LASTEXITCODE -ne 0) {
 if ($NoLaunch) {
   Write-Host ""
   Write-Host "安装完成。启动："
-  Write-Host "  pnpm dlx --registry $Registry @deepseek-ai/dsh@next --profile tui"
+  Write-Host "  pnpm dlx --registry $Registry @deepseek-ai/dsh@0.2.2-rc.5 --profile tui"
   Write-Host "（或 pnpm 全局安装后直接：dsh --profile tui）"
   exit 0
 }

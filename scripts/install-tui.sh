@@ -36,8 +36,10 @@ if ! command -v pnpm >/dev/null 2>&1; then
 fi
 
 # 3. 官方 CLI（经 pnpm dlx，绕过 npm 11 的 OOM）
-# 当前适配 0.2.2-rc.3：显式跟随 @next，避免落到旧全局 CLI 或仍停在 0.2.2-rc.1 的 latest。
-DSH="pnpm dlx @deepseek-ai/dsh@next"
+# 宿主版本显式钉到本版实测的 0.2.2-rc.5。npm 的 next 通道已漂到 0.3.0-rc.1，
+# 它落在本包 engines.dsh 声明的 0.2.2 补丁线（>=0.2.2-rc.3 <0.3.0-0）之外，
+# 装上会被宿主兼容门直接拒绝——所以这里不跟随漂移的 tag。
+DSH="pnpm dlx @deepseek-ai/dsh@0.2.2-rc.5"
 
 say "安装官方 dsh CLI（pnpm，registry=${REGISTRY}）"
 if ! $DSH --version >/dev/null 2>&1; then

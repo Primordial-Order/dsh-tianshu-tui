@@ -14,7 +14,7 @@ CLI="$ROOT/vendor/dsh-runtime/node_modules/@deepseek-ai/dsh/lib/bin.js"
 if [ ! -f "$CLI" ]; then
   echo "缺少 vendor/dsh-runtime（官方 CLI 依赖树）。重建："
   echo "  mkdir -p vendor && cp -R ~/.npm/_npx/*/node_modules vendor/dsh-runtime"
-  echo "（npx -y @deepseek-ai/dsh@next 跑过一次后缓存即存在）"
+  echo "（npx -y @deepseek-ai/dsh@0.2.2-rc.5 跑过一次后缓存即存在）"
   exit 1
 fi
 

@@ -62,7 +62,7 @@ function rebuildVendor() {
   console.error([
     '缺少 vendor/dsh-runtime（官方 CLI 依赖树），且 npx 缓存中未找到 @deepseek-ai/dsh。',
     '先跑一次 npx 生成缓存：',
-    '  npx -y @deepseek-ai/dsh@next --version',
+    '  npx -y @deepseek-ai/dsh@0.2.2-rc.5 --version',
     '再重新运行本脚本（自动从缓存拷贝，无需手工 cp）。',
   ].join('\n'))
   process.exit(1)

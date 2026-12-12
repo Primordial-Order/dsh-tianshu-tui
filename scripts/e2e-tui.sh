@@ -25,7 +25,7 @@ fi
 
 if [ ! -f "$CLI" ]; then
   echo "缺少 vendor/dsh-runtime（官方 CLI 依赖树）。先跑:" >&2
-  echo "  npx -y @deepseek-ai/dsh@next --version   # 生成 npx 缓存" >&2
+  echo "  npx -y @deepseek-ai/dsh@0.2.2-rc.5 --version   # 生成 npx 缓存" >&2
   echo "  node scripts/dev.mjs --version      # 自动从缓存拷贝到 vendor/" >&2
   exit 1
 fi
