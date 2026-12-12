@@ -22,9 +22,8 @@
     - id: cordis-host-runner
       name: '@deepseek-ai/dsh-cordis-host-runner'
 
-    # Process-global inspect providers read by the cordis preset's tool-cordis row.
-    - id: cordis-inspect-providers
-      name: '@deepseek-ai/dsh-tool-cordis/host'
+    # 0.3.0 起 inspect providers 并入 dsh-cordis-host-runner（在其 lib 内注册），
+    # 独立的 `dsh-tool-cordis/host` 子路径已从 exports 移除，不再单独挂行。
 
     # 0.2.2-rc.1 的 schedule 工具依赖 Web sessionController；base TUI 不挂该服务，
     # 因此 standard/ptc/cordis 不同步 schedule 行，避免 Loader 永久 pending。
@@ -39,11 +38,8 @@
     # selectDiagnosticSource 直接走自研 fallback。模型侧若要 LSP 工具，应由宿主
     # 侧插件提供，不在本包范围内。
 
-    # The preset selection registry（对标 web-app 0.2.2-rc.5 cordis.patch.yml 尾行）。
-    - id: agent-preset-registry
-      name: '@deepseek-ai/dsh-agent-preset-registry'
-      config:
-        default: standard
+    # 预设注册表在 0.3.0 的 base 里已是顶层占位行（disabled: true），同 id 再 insert
+    # 会重复；这里不在 insert 里声明，改在文件尾部以覆盖式启用。
 
     # ── shipped 预设声明（与官方 web-app 0.2.2-rc.5 presets/ 对齐，schedule 除外）
 
@@ -288,8 +284,8 @@
             config:
               fetch: true
               searchTimeoutMs: 60000
-          - id: tool-executor-ptc
-            name: '@deepseek-ai/dsh-tool-executor-ptc'
+          - id: tool-registry-ptc
+            name: '@deepseek-ai/dsh-tool-registry-ptc'
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
           - id: tool-plugin-manager
@@ -505,6 +501,14 @@
           - id: tool-plugin-market
             name: '@deepseek-ai/dsh-plugin-market/tools'
             disabled: !!js "!ctx.get('profileContext')"
+
+# ── 预设注册表：由 base 的占位行覆盖式启用（0.3.0）────────────────────────
+# base 0.3.0 的 cordis.patch.yml 已声明 `agent-preset-registry`（disabled: true）。
+# 同 id 再 insert 会重复，故用覆盖式启用，与官方 web-app 0.3.0 同款写法。
+- id: agent-preset-registry
+  disabled: false
+  config:
+    default: standard
 
 # ── agent plane leaves the host (standard preset remounts these) ───────────
 # 与官方 web-app 0.2.2-rc.5 的 agent-plane 禁用清单对齐：注册表/存储类留在 host，

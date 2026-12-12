@@ -15,7 +15,7 @@
 import { rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
-import type { Session, SessionEvent, SessionForkSource, SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
+import type { Session, SessionEvent, SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
 import { SessionLogOffset, SessionSeq } from '@deepseek-ai/dsh-session'
 import { resolvePresetId } from '../preset-surface.js'
 import { EMPTY_TITLE, sessionTitleFor } from './session-title.js'
@@ -208,19 +208,6 @@ export function forkAgentSpec(
     },
     inheritedEventCount: SessionLogOffset(seed.length),
   }
-}
-
-export function forkSession(
-  ctx: Context,
-  source: SessionForkSource,
-  boundary?: number,
-  childSessionId?: SessionId,
-): Session {
-  const at = boundary !== undefined ? SessionSeq(boundary) : undefined
-  if (childSessionId === undefined) {
-    return at === undefined ? ctx.sessions.fork(source) : ctx.sessions.fork(source, at)
-  }
-  return ctx.sessions.fork(source, at, childSessionId)
 }
 
 /**

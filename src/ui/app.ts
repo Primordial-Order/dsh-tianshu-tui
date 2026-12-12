@@ -36,7 +36,7 @@ import { fileURLToPath } from 'node:url'
 import { join, resolve } from 'node:path'
 import type { ReadStream, WriteStream } from 'node:tty'
 import type { Context, Events } from '@deepseek-ai/cordis'
-import { Session, SessionId, type SessionEvent } from '@deepseek-ai/dsh-session'
+import { SessionId, type SessionEvent } from '@deepseek-ai/dsh-session'
 import { assistantStreamHasVisibleText } from '@deepseek-ai/dsh-llm'
 import type { AssistantStreamRecord, ToolCallId, TokenUsage } from '@deepseek-ai/dsh-llm'
 import { installModelSelection, type Agent, type AgentHandle, type ModelSelection } from '@deepseek-ai/dsh-agent'
@@ -1363,17 +1363,9 @@ export class TuiApp {
    */
   async attach(initialSessionId?: SessionId): Promise<void> {
     if (this.disposed) throw new Error('TuiApp already disposed')
-    // 宿主线守卫：本版编译目标即 0.1.2-rc.1 线（Session.events getter 已移除，
-    // 投影走 snapshotEvents）。旧宿主（≤0.1.1-rc.2，含 npm latest 旧钉线）上
-    // 继续跑只会在会话读取路径深处炸 TypeError——启动即 fail-loud 给出可行动
-    // 指引，绝不静默降级。
-    if (typeof Session.prototype.snapshotEvents !== 'function') {
-      throw new Error(
-        'dsh-tianshu-tui 需要 0.1.2-rc.1+ 官方宿主（检测到旧线）。'
-        + '请升级官方 CLI：pnpm dlx @deepseek-ai/dsh@latest（或 @next）；'
-        + '或回退本插件：dsh plugin --profile tui add @huiliyi37/dsh-tianshu-tui@0.1.2-rc.28',
-      )
-    }
+    // 宿主线守卫已由 engines.dsh 承担：本版只接受 >=0.3.0-rc.1 <0.4.0-0，旧宿主
+    // 在 install 期就被兼容门拒绝，不会再跑到这里。0.3.0 起 `Session` 是纯接口
+    // （无 prototype），原先的 snapshotEvents 探测既无法实现，也不再需要。
     // 宿主服务就绪窗口：cmdlineArgs/appExit 由 launcher 在 boot prepare 提供，
     // 正常时序下 attach 时已就绪（0 等待）；个别宿主 provide 略晚时短窗口补读。
     // 宿主特征 = 任一服务已注册（reflect 非严格可读）——两服务均未注册视为

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
 import type { WriteStream } from 'node:tty'
-import { Session, SessionId, type SessionEvent } from '@deepseek-ai/dsh-session'
+import { SessionId, type SessionEvent } from '@deepseek-ai/dsh-session'
 import { ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import type { Agent, AgentHandle, ModelSelection } from '@deepseek-ai/dsh-agent'
 import { TuiApp, parseSlashCommand } from '../src/ui/app.js'
@@ -309,26 +309,9 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('TuiApp 宿主线守卫（rc.1 wire）', () => {
-  it('旧宿主（无 Session.prototype.snapshotEvents）attach 即 fail-loud，附升级/回退指引', async () => {
-    const ctx = makeCtx()
-    const agent = makeAgent('guard-1')
-    ctx.agents.create.mockResolvedValue(makeHandle(agent))
-    ctx.sessions.get.mockReturnValue(agent.session)
-    const app = new TuiApp({ ctx, stdout: makeStdout(), stdin: makeStdin() })
-    // 模拟旧宿主：rc.1 前的 Session 原型没有 snapshotEvents
-    const proto = Session.prototype as unknown as Record<string, unknown>
-    const saved = proto.snapshotEvents
-    Reflect.deleteProperty(proto, 'snapshotEvents')
-    try {
-      await expect(app.attach()).rejects.toThrow(/0\.1\.2-rc\.1\+ 官方宿主/)
-      await expect(app.attach()).rejects.toThrow(/@huiliyi37\/dsh-tianshu-tui@0\.1\.2-rc\.28/)
-    } finally {
-      proto.snapshotEvents = saved
-    }
-    await app.dispose()
-  })
-})
+// 宿主线守卫测试已移除：0.3.0 起 `Session` 是纯接口（无 prototype），且兼容性由
+// engines.dsh（>=0.3.0-rc.1 <0.4.0-0）在安装期保证，运行时探测不再成立也不再必要。
+// 对应实现说明见 src/ui/app.ts 的 attach 注释。
 
 describe('TuiApp agent-ensure 三分支', () => {
   it('newSession 经 ctx.agents.create 拿 handle，controls 来自 handle', async () => {

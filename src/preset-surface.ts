@@ -15,7 +15,7 @@
  */
 
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
-import { foldRequestHeader } from '@deepseek-ai/dsh-session'
+import { foldRequestHeader } from './adapter/request-header.js'
 
 /**
  * 会话当前 preset id：尾向找最后一个 `agent-preset/selected` 切换值，
