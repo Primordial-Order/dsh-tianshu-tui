@@ -196,6 +196,7 @@ Apache-2.0）；`service.ts`（LspService 封装）、`tools.ts`（三个模型�
 | src/ui/app.ts | — | new（角色对应上游 engine/app.ts，为面向 dsh cordis 服务的独立装配实现，非逐行移植） |
 | src/ui/config-flow.ts | — | new（/config 投影装配：宿主 settings/permission/credentials 可缺；终端通知段始终带上） |
 | src/ui/inspect-panels.ts | — | new（检查类面板互斥标志、键语义与底栏 hint） |
+| src/ui/row-chunk.ts | — | new（渲染行定长切片：commitRows 分块重放的边界逻辑独立成纯函数，off-by-one 可单测而无需 TUI 装配） |
 | src/ui/startup-pickers.ts | — | new（/model /theme /effort 选择器：Enter 本会话、S 写启动默认，自 app.ts 抽出保棘轮） |
 | src/ui/live-composition.ts | — | new（renderLive 快照组装：状态行格式化/workflow 视图 fold/委派切片三处派生收口为纯函数，自 app.ts 抽出保棘轮） |
 | src/ui/key-dialog.ts | ui/key-dialog.ts | ported（2026-08 回流：供应商 API Key 掩码输入对话框状态机） |

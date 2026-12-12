@@ -108,6 +108,7 @@ import {
   renderActivitySection,
 } from './activity-flow.js'
 import { buildLiveSnapshot } from './live-composition.js'
+import { chunkRows } from './row-chunk.js'
 import { WorkflowSurfaceController } from '../controllers/workflow-surface.js'
 import { DelegationSurfaceController, type SubagentsFacet } from '../controllers/delegation-surface.js'
 import { CommitSurface } from '../controllers/commit-surface.js'
@@ -3334,24 +3335,32 @@ export class TuiApp {
    * @param rows - renderHistoryRows 产出的已渲染行（保持时间顺序）。
    */
   private commitRows(rows: readonly RenderedRow[]): void {
-    if (rows.length === 0) return
+    // 切片边界由纯函数负责（chunkRows 单测逐条钉死 off-by-one）；这里只管
+    // 「逐块递进 + 重放窗口 + 结束后回放 backlog」。
+    const chunks = chunkRows(rows, REPLAY_CHUNK_ROWS)
+    if (chunks.length === 0) return
     const epoch = ++this.replayEpoch
-    const texts = rows.map(r => r.ansi)
-    const firstTo = Math.min(REPLAY_CHUNK_ROWS, texts.length)
-    this.commitToScrollback({ text: texts.slice(0, firstTo).join('\n'), trailingNewline: true })
-    let i = firstTo
-    if (i >= texts.length) return
+    const write = (chunk: readonly RenderedRow[]): void => {
+      this.commitToScrollback({ text: chunk.map(r => r.ansi).join('\n'), trailingNewline: true })
+    }
+    const first = chunks[0]
+    if (first === undefined) return
+    write(first)
+    // 单块：一次提交即完成，不进重放窗口（replayActive 只标记「还有后续块」）。
+    if (chunks.length === 1) return
     this.replayActive = true
+    let next = 1
     const step = (): void => {
       if (this.disposed || epoch !== this.replayEpoch) {
         this.replayActive = false
         this.streamEventBacklog = []
         return
       }
-      const to = Math.min(i + REPLAY_CHUNK_ROWS, texts.length)
-      this.commitToScrollback({ text: texts.slice(i, to).join('\n'), trailingNewline: true })
-      i = to
-      if (i < texts.length) {
+      const chunk = chunks[next]
+      if (chunk === undefined) return
+      write(chunk)
+      next += 1
+      if (next < chunks.length) {
         setImmediate(step)
         return
       }
