@@ -178,7 +178,7 @@ describe('applyTranscriptEvent', () => {
   it('advances only the seq watermark for boundary and bookkeeping events', () => {
     let view = emptyTranscript(sid)
     view = applyTranscriptEvent(view, ev({ seq: SessionSeq(5), time: 1005, type: 'step/start', data: { turn: 1, step: 0 } }))
-    view = applyTranscriptEvent(view, ev({ seq: SessionSeq(6), time: 1006, type: 'todo/write', data: { todos: [] } }))
+    view = applyTranscriptEvent(view, ev({ seq: SessionSeq(6), time: 1006, type: 'step/end', data: { turn: 1, step: 0 } }))
     expect(view.seq).toBe(6)
     expect(view.messages).toHaveLength(0)
   })

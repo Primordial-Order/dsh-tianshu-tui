@@ -12,7 +12,7 @@
  * @module @deepseek-ai/dsh-tianshu-tui/adapter/sessions
  */
 import type { Context } from '@deepseek-ai/cordis';
-import type { Session, SessionEvent, SessionForkSource, SessionId } from '@deepseek-ai/dsh-session';
+import type { Session, SessionEvent, SessionId } from '@deepseek-ai/dsh-session';
 import { SessionLogOffset } from '@deepseek-ai/dsh-session';
 /** One session row for the TUI session list. */
 export interface SessionSummary {
@@ -79,7 +79,6 @@ export declare function forkAgentSpec(parent: Session, fallbackCwd: string, pare
     };
     inheritedEventCount: SessionLogOffset;
 };
-export declare function forkSession(ctx: Context, source: SessionForkSource, boundary?: number, childSessionId?: SessionId): Session;
 /**
  * Load a session's event log for display. A live session's in-process log is
  * authoritative (it includes events not yet flushed); a persisted-only session

@@ -34,10 +34,6 @@ function toolCall(seq: number, callId: string, name: string, raw: string, turn: 
   })
 }
 
-function todoWrite(seq: number): SessionEvent {
-  return ev({ seq: SessionSeq(seq), time: 1000 + seq, type: 'todo/write', data: { todos: [] } })
-}
-
 describe('inferPhaseFromTool', () => {
   it('maps read/search tools to research (调研)', () => {
     for (const name of ['read_file', 'grep', 'glob', 'semantic_search', 'web_fetch']) {
@@ -82,12 +78,8 @@ describe('applyWorkflowEvent', () => {
     expect(view.phase).toBe('implement')
   })
 
-  it('todo/write sets decompose phase (拆解)', () => {
-    let view = emptyWorkflowView(sid)
-    view = applyWorkflowEvent(view, turnStart(1, 1))
-    view = applyWorkflowEvent(view, todoWrite(2))
-    expect(view.phase).toBe('decompose')
-  })
+  // 0.3.0 移除了 todo/write 事件（todos 改走 sessionProjections），decompose 阶段
+  // 不再能从事件流判定，对应用例一并删除。
 
   it('turn/end completed sets wrapup phase (收尾)', () => {
     let view = emptyWorkflowView(sid)

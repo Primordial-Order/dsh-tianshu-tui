@@ -221,8 +221,9 @@ export function applyWorkflowEvent(view: WorkflowView, event: SessionEvent): Wor
         activity: { name: event.data.name, arguments: event.data.arguments, turn: event.data.turn, step: event.data.step },
       }
     }
-    case 'todo/write':
-      return { ...view, phase: 'decompose' }
+    // 0.3.0 起 `todo/write` 已从 SessionEventMap 移除（todos 改走 sessionProjections
+    // 总线）。没有事件就无法从日志判断 decompose 阶段，按「数据缺失 → 该段省略」的
+    // 降级原则跳过，不靠推断假装知道。
     case 'turn/end':
       return event.data.reason.kind === 'completed'
         ? { ...view, phase: 'wrapup', activity: undefined }

@@ -14,12 +14,13 @@ const UNPUBLISHED_ROOT = '@deepseek-ai/dsh-root'
 const BUNDLES = ['lib/index.js', 'lib/invariant.js'] as const
 /**
  * 宿主补丁线范围：engines.dsh 与 peer 共用（issue #63）。
- * 上界必须写成 `<0.3.0-0`——宿主判定用 `includePrerelease: true`，写 `<0.3.0`
- * 会把 0.3.0-rc.1 也放行（semver 里预发布版小于其正式版）。
+ * 上界必须写成 `<0.4.0-0`——宿主判定用 `includePrerelease: true`，写 `<0.4.0`
+ * 会把 0.4.0 线的预发布版也放行（semver 里预发布版小于其正式版）。
+ * 下界写 `>=0.3.0-rc.1`：0.3.0 重构了 Session/装配面，0.2.x 不再兼容。
  */
-const HOST_RANGE = '>=0.2.2-rc.3 <0.3.0-0'
+const HOST_RANGE = '>=0.3.0-rc.1 <0.4.0-0'
 /** 本地开发/随包运行时的精确行；升宿主时跟这里一起改。 */
-const HOST_PIN = '0.2.2-rc.5'
+const HOST_PIN = '0.3.0-rc.1'
 
 function readRepo(rel: string): string {
   return readFileSync(join(ROOT, rel), 'utf8')
@@ -142,13 +143,15 @@ describe('published bundle contract', () => {
     expect(patch).toContain('id: tui-runner')
     expect(patch).toContain('@huiliyi37/dsh-tianshu-tui')
     // 0.2.0：官方预设架构改为注册表 + 声明行（dsh-agent-presets 已退场）
-    expect(patch).toContain('id: agent-preset-registry')
-    expect(patch).toContain('@deepseek-ai/dsh-agent-preset-registry')
+    // 0.3.0：base 已声明该行（disabled: true），本包改用覆盖式启用——
+    // 同 id 再 insert 会重复，因此这里不再重述包名。
+    expect(patch).toMatch(/- id: agent-preset-registry\n  disabled: false/)
     expect(patch).toContain("name: '@deepseek-ai/dsh-agent-preset'")
     expect(patch).toMatch(/id:\s*tool-bash[\s\S]*disabled:\s*true/)
     expect(patch).toContain("name: '@deepseek-ai/dsh-time-context'")
     expect(patch).toContain("id: cordis-host-runner\n      name: '@deepseek-ai/dsh-cordis-host-runner'")
-    expect(patch).toContain("id: cordis-inspect-providers\n      name: '@deepseek-ai/dsh-tool-cordis/host'")
+    // 0.3.0：inspect providers 已并入 dsh-cordis-host-runner，独立子路径被移除。
+    expect(patch).not.toContain('@deepseek-ai/dsh-tool-cordis/host')
     expect(patch).not.toContain('@deepseek-ai/dsh-schedule')
     expect(patch).not.toContain('@deepseek-ai/dsh-tool-schedule')
     for (const name of [
