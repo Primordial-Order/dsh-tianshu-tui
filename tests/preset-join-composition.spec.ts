@@ -5,7 +5,7 @@
  * 直接读取本包 cordis.patch.yml 的 tool-jobs 行，继续验证 scoped schema、
  * presenter 与 native executor 的真实 job_list 调用，不用 plugins: [] 代替。
  *
- * 0.2.2-rc.1：Host 补 dsh-tool-executor-native，Loader builtins 补 group。
+ * 0.2.2-rc.1：Host 补 dsh-tool-registry-native，Loader builtins 补 group。
  * 0.2.0 适配注记：
  * - dsh-agent-presets（临时目录 + agent.cordis.yml + config.roots）不存在了。
  *   替代：registry（Config { default, selectedDefault? }，inject
@@ -36,12 +36,13 @@ import UserApproval from '@deepseek-ai/dsh-user-approval'
 import UserQuestions from '@deepseek-ai/dsh-user-questions'
 import Llm, { ToolCallId } from '@deepseek-ai/dsh-llm'
 import * as LlmReplay from '@deepseek-ai/dsh-llm-replay'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import SessionProjection from '@deepseek-ai/dsh-session-projection'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import Tools from '@deepseek-ai/dsh-tools'
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-registry-native'
 import JobsLocal from '@deepseek-ai/dsh-jobs-local'
 import * as ToolJobs from '@deepseek-ai/dsh-tool-jobs'
 import AgentDefaultModel from '@deepseek-ai/dsh-agent-default-model'
@@ -175,7 +176,7 @@ describe('preset-join real composition', () => {
       '- id: tools',
       "  name: '@deepseek-ai/dsh-tools'",
       '- id: tool-executor-native',
-      "  name: '@deepseek-ai/dsh-tool-executor-native'",
+      "  name: '@deepseek-ai/dsh-tool-registry-native'",
       '- id: agent-default-model',
       "  name: '@deepseek-ai/dsh-agent-default-model'",
       '  config:',
@@ -212,12 +213,12 @@ describe('preset-join real composition', () => {
       ['@deepseek-ai/dsh-user-questions', UserQuestions],
       ['@deepseek-ai/dsh-llm', Llm],
       ['@deepseek-ai/dsh-llm-replay', LlmReplay],
-      ['@deepseek-ai/dsh-session', SessionStore],
+      ['@deepseek-ai/dsh-session-store', SessionStore],
       ['@deepseek-ai/dsh-session-projection', SessionProjection],
       ['@deepseek-ai/dsh-agent', AgentRegistry],
       ['@deepseek-ai/dsh-system-prompt', SystemPrompt],
       ['@deepseek-ai/dsh-tools', Tools],
-      ['@deepseek-ai/dsh-tool-executor-native', NativeToolExecutor],
+      ['@deepseek-ai/dsh-tool-registry-native', NativeToolExecutor],
       ['@deepseek-ai/dsh-jobs-local', JobsLocal],
       ['@deepseek-ai/dsh-tool-jobs', ToolJobs],
       ['@deepseek-ai/dsh-agent-default-model', AgentDefaultModel],
@@ -270,9 +271,9 @@ describe('preset-join real composition', () => {
     })
     expect(roster!.composedPreset!(created.agent.ctx)).toBe('standard')
 
-    const scopedNames = ctx.tools.schemas(created.agent).map(schema => schema.name)
+    const scopedNames = ctx.tools.getAll(created.agent).map(tool => tool.name)
     expect(scopedNames).toEqual(expect.arrayContaining(['job_list', 'job_output', 'job_kill']))
-    expect(ctx.tools.schemas().map(schema => schema.name)).not.toContain('job_list')
+    expect(ctx.tools.getAll().map(tool => tool.name)).not.toContain('job_list')
     expect(resolveToolViews(ctx.tools, {
       name: 'job_list',
       argumentsRaw: '{}',

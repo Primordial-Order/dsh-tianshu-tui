@@ -15,7 +15,7 @@
  * 未绑定脚本）。主会话 attach 不驱动模型调用，btw 会话是第一个调用者 →
  * 拿 scripts[0]。fixture 事件只需 turn/step + assistant/attempt
  * （deriveReplayScript 从 assistant/attempt 的 stream 推导 StreamChunk 列表，
- * finish 结尾）。0.2.2-rc.1：Host 补 dsh-tool-executor-native，Loader builtins 补 group。
+ * finish 结尾）。0.2.2-rc.1：Host 补 dsh-tool-registry-native，Loader builtins 补 group。
  *
  * 0.2.0 适配注记：
  * - dsh-settings-file / dsh-agent-spine-demo 均不存在了；settings 是 TUI 的
@@ -43,12 +43,13 @@ import UserApproval from '@deepseek-ai/dsh-user-approval'
 import UserQuestions from '@deepseek-ai/dsh-user-questions'
 import Llm from '@deepseek-ai/dsh-llm'
 import * as LlmReplay from '@deepseek-ai/dsh-llm-replay'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import SessionProjection from '@deepseek-ai/dsh-session-projection'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import Tools from '@deepseek-ai/dsh-tools'
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-registry-native'
 import AgentDefaultModel from '@deepseek-ai/dsh-agent-default-model'
 import Subagent from '@deepseek-ai/dsh-subagent'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
@@ -164,7 +165,7 @@ export async function boot(): Promise<Booted> {
     '- id: tools',
     "  name: '@deepseek-ai/dsh-tools'",
     '- id: tool-executor-native',
-    "  name: '@deepseek-ai/dsh-tool-executor-native'",
+    "  name: '@deepseek-ai/dsh-tool-registry-native'",
     '- id: agent-default-model',
     "  name: '@deepseek-ai/dsh-agent-default-model'",
     '  config:',
@@ -191,12 +192,12 @@ export async function boot(): Promise<Booted> {
     ['@deepseek-ai/dsh-user-questions', UserQuestions],
     ['@deepseek-ai/dsh-llm', Llm],
     ['@deepseek-ai/dsh-llm-replay', LlmReplay],
-    ['@deepseek-ai/dsh-session', SessionStore],
+    ['@deepseek-ai/dsh-session-store', SessionStore],
     ['@deepseek-ai/dsh-session-projection', SessionProjection],
     ['@deepseek-ai/dsh-agent', AgentRegistry],
     ['@deepseek-ai/dsh-system-prompt', SystemPrompt],
     ['@deepseek-ai/dsh-tools', Tools],
-    ['@deepseek-ai/dsh-tool-executor-native', NativeToolExecutor],
+    ['@deepseek-ai/dsh-tool-registry-native', NativeToolExecutor],
     ['@deepseek-ai/dsh-agent-default-model', AgentDefaultModel],
     ['@deepseek-ai/dsh-subagent', Subagent],
     ['@deepseek-ai/dsh-agent-loop', AgentLoop],
