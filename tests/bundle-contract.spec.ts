@@ -101,19 +101,21 @@ describe('published bundle contract', () => {
       }
     }
     expect(pkg.engines.node).toBe('>=24.9.0')
-    expect(pkg.peerDependencies['@deepseek-ai/cordis']).toBe('~4.1.0')
-    expect(pkg.devDependencies['@deepseek-ai/cordis']).toBe('~4.1.0')
-    expect(pkg.devDependencies['@deepseek-ai/cordis-plugin-include']).toBe('~1.1.0')
-    expect(pkg.devDependencies['@deepseek-ai/cordis-plugin-loader']).toBe('~1.1.0')
-    expect(pkg.devDependencies['@deepseek-ai/cordis-plugin-timer']).toBe('~1.2.0')
-    expect(pkg.devDependencies['@deepseek-ai/schemastery']).toBe('~3.19.0')
+    expect(pkg.peerDependencies['@deepseek-ai/cordis']).toBe('~4.2.0')
+    expect(pkg.devDependencies['@deepseek-ai/cordis']).toBe('~4.2.0')
+    expect(pkg.devDependencies['@deepseek-ai/cordis-plugin-include']).toBe('~1.2.0')
+    expect(pkg.devDependencies['@deepseek-ai/cordis-plugin-loader']).toBe('~1.2.0')
+    expect(pkg.devDependencies['@deepseek-ai/cordis-plugin-timer']).toBe('~1.3.0')
+    expect(pkg.devDependencies['@deepseek-ai/schemastery']).toBe('~3.20.0')
     expect(pkg.dependencies['node-addon-require-builtin']).toBe('^0.1.9')
   })
 
   it('PTC executor 随包发布，native/group 仅用于测试组合', () => {
-    expect(pkg.dependencies['@deepseek-ai/dsh-tool-executor-ptc']).toBe(HOST_PIN)
-    expect(pkg.devDependencies['@deepseek-ai/dsh-tool-executor-native']).toBe(HOST_PIN)
-    expect(pkg.devDependencies['@deepseek-ai/cordis-plugin-group']).toBe('~1.1.0')
+    // 0.3.0：executor-ptc 已由 registry-ptc 取代（随包发布），
+    // executor-native 由 registry-native 取代（仅测试组合用）。
+    expect(pkg.dependencies['@deepseek-ai/dsh-tool-registry-ptc']).toBe(HOST_PIN)
+    expect(pkg.devDependencies['@deepseek-ai/dsh-tool-registry-native']).toBe(HOST_PIN)
+    expect(pkg.devDependencies['@deepseek-ai/cordis-plugin-group']).toBe('~1.2.0')
   })
 
   it('invariant companion 保持无官方服务依赖的兼容 no-op', async () => {
@@ -161,7 +163,7 @@ describe('published bundle contract', () => {
       '@deepseek-ai/dsh-plugin-market',
       '@deepseek-ai/dsh-time-context',
       '@deepseek-ai/dsh-tool-cordis',
-      '@deepseek-ai/dsh-tool-executor-ptc',
+      '@deepseek-ai/dsh-tool-registry-ptc',
     ]) {
       expect(pkg.dependencies?.[name], `${name} must ship with the profile bundle`).toBe(HOST_PIN)
     }
