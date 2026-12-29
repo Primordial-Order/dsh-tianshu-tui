@@ -9,7 +9,7 @@ const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
   dependencies: Record<string, string>
 }
 
-/** Harness workspace root: private, never published. https://github.com/huiliyi37/dsh-tianshu-tui/issues/1 */
+/** Harness workspace root: private, never published. https://github.com/Primordial-Order/dsh-tianshu-tui/issues/1 */
 const UNPUBLISHED_ROOT = '@deepseek-ai/dsh-root'
 const RETIRED_INVARIANTS = '@deepseek-ai/dsh-invariants'
 

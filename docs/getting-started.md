@@ -10,24 +10,24 @@ dsh-tianshu-tui 是官方 DeepSeek Harness 的交互式终端 UI 插件。本文
 - 运行模型需要 API key:环境变量 `DEEPSEEK_API_KEY`(或用官方 CLI 的登录流程)
 
 > **不要直接敲 `dsh`。** 若 PATH 上已有旧的 `dsh`(如 `~/.local/bin/dsh`,
-> `dsh --version` 低于 `0.2.2-rc.5`),会走到本地 staging,出现 `ERR_FS_EISDIR` /
+> `dsh --version` 低于 `0.4.0-rc.1`),会走到本地 staging,出现 `ERR_FS_EISDIR` /
 > `Path is a directory .../@deepseek-ai/dsh`。请始终用下面的 `pnpm dlx` 命令。
 
 ## 安装
 
 ```sh
 # 1. 把插件装进 tui profile
-pnpm dlx @deepseek-ai/dsh@0.2.2-rc.5 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
+pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
 
 # 2. 启动
-pnpm dlx @deepseek-ai/dsh@0.2.2-rc.5 --profile tui
+pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 --profile tui
 ```
 
 看到欢迎页品牌 **dsh-tianshu-tui** 即成功。`Ctrl+Q` 或 `/exit` 退出。
 
 - pnpm 可能提示 peer missing,可忽略:peer 由官方 `dsh` 宿主提供。
-- 已全局安装官方 CLI 且版本正确时,把 `pnpm dlx @deepseek-ai/dsh@0.2.2-rc.5` 换成 `dsh`。
-- 从 Git 安装:`dsh plugin --profile tui add github:huiliyi37/dsh-tianshu-tui`。
+- 已全局安装官方 CLI 且版本正确时,把 `pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1` 换成 `dsh`。
+- 从 Git 安装:`dsh plugin --profile tui add github:Primordial-Order/dsh-tianshu-tui`。
 
 ## 首次使用
 
@@ -55,8 +55,8 @@ pnpm dlx @deepseek-ai/dsh@0.2.2-rc.5 --profile tui
 `~/.dsh/profiles/node_modules` 里有旧的安装 fallback 与官方 CLI 冲突。换干净目录:
 
 ```sh
-DSH_HOME=/tmp/dsh-tianshu pnpm dlx @deepseek-ai/dsh@0.2.2-rc.5 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
-DSH_HOME=/tmp/dsh-tianshu pnpm dlx @deepseek-ai/dsh@0.2.2-rc.5 --profile tui
+DSH_HOME=/tmp/dsh-tianshu pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
+DSH_HOME=/tmp/dsh-tianshu pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 --profile tui
 ```
 
 **`plugin add` 报 `plugin command failed`（pnpm ≥ 11.7 / 0.2.2 宿主）**
@@ -69,7 +69,7 @@ helper），然后重跑 `plugin add`。
 （启动后无 TUI、无报错），先 `plugin remove @huiliyi37/dsh-tianshu-tui` 再重新
 `plugin add`——重跑 reconcile 只登记「新增」依赖。
 
-**插件市场（dsh-plugin-hub）一键安装失败，报 `plugin is not installed`（[#60](https://github.com/huiliyi37/dsh-tianshu-tui/issues/60)）**
+**插件市场（dsh-plugin-hub）一键安装失败，报 `plugin is not installed`（[#60](https://github.com/Primordial-Order/dsh-tianshu-tui/issues/60)）**
 该报错不是本包安装失败：`plugin is not installed` 是市场安装器**自身**的状态守卫
 消息（其卸载/定位接口的前置检查），说明市场界面缓存的「已安装」状态与其服务端
 实际读到的 profile 依赖表不一致——安装命令根本没有执行过。凭据就在失败报告里：
@@ -79,7 +79,7 @@ helper），然后重跑 `plugin add`。
 上文的一键脚本或命令行安装（Windows）：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/huiliyi37/dsh-tianshu-tui/main/scripts/install-tui.ps1 | iex"
+powershell -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/Primordial-Order/dsh-tianshu-tui/main/scripts/install-tui.ps1 | iex"
 ```
 
 若要协助定位市场侧缺陷，把 `~/.dsh/profiles/<profile>/hub.log` 反馈给

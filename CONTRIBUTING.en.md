@@ -55,6 +55,6 @@ Releases follow only [docs/RELEASE.md](docs/RELEASE.md): version bump, bundle re
 
 ## Community
 
-- Main repo: https://github.com/huiliyi37/dsh-tianshu-tui (Issues / Releases live here)
+- Main repo: https://github.com/Primordial-Order/dsh-tianshu-tui (Issues / Releases live here)
 - Org fork: https://github.com/omdsh-dev/dsh-tianshu-tui (mirrors code and tags)
 - Related projects: see the README's friendly-links section

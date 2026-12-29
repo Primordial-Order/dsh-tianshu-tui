@@ -4,7 +4,7 @@
 >
 > 本文保留 2026-08-13 首次公开前的筹备记录。此后已发布：
 > `@huiliyi37/dsh-tianshu-tui@0.1.0-rc.6`、`0.1.1-rc.6`（npm `latest`）。
-> 主仓 https://github.com/huiliyi37/dsh-tianshu-tui ，组织 fork https://github.com/omdsh-dev/dsh-tianshu-tui 。
+> 主仓 https://github.com/Primordial-Order/dsh-tianshu-tui ，组织 fork https://github.com/omdsh-dev/dsh-tianshu-tui 。
 
 ## 当前状态（2026-08-13）
 
@@ -100,7 +100,7 @@ footer 实时显示 `deepseek-v4-flash · effort:high · 缓存/上下文` 指�
 ## 发布前检查项（本次已完成的）
 
 - [x] 敏感词扫描：无 internal build/企业微信群/telemetry 默认上传等内部标识
-- [x] 无路径/用户名泄露（huiliyi37/banxia 等零命中）
+- [x] 无个人路径或用户名泄露
 - [x] `天枢`/`RIVET_*` 字样 = 上游 Tianshu-Tui（Apache-2.0，公开）的合法来源标识，保留（SOURCE-MAP.md 声明）
 - [x] Apache-2.0 再分发要件：LICENSE、NOTICE、SOURCE-MAP.md（含修改声明）均在 `files`
 - [x] tarball 结构：lib/index.js、lib/invariant.js、lib/types/**、cordis.patch.yml、LICENSE、NOTICE、SOURCE-MAP.md、README（md/zh）

@@ -3,11 +3,11 @@
 **Turn DeepSeek Harness into a complete, fluid coding workspace in your terminal.**
 
 [![npm](https://img.shields.io/npm/v/@huiliyi37/dsh-tianshu-tui.svg)](https://www.npmjs.com/package/@huiliyi37/dsh-tianshu-tui)
-[![GitHub release](https://img.shields.io/github/v/release/huiliyi37/dsh-tianshu-tui?include_prereleases)](https://github.com/huiliyi37/dsh-tianshu-tui/releases)
+[![GitHub release](https://img.shields.io/github/v/release/Primordial-Order/dsh-tianshu-tui?include_prereleases)](https://github.com/Primordial-Order/dsh-tianshu-tui/releases)
 [![Node](https://img.shields.io/node/v/@huiliyi37/dsh-tianshu-tui.svg)](https://www.npmjs.com/package/@huiliyi37/dsh-tianshu-tui)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Website](https://img.shields.io/badge/website-tianshuharness.com-0f766e)](https://tianshuharness.com/)
-[![Upstream](https://img.shields.io/badge/upstream-Tianshu--harness-181717?logo=github)](https://github.com/huiliyi37/Tianshu-harness)
+[![Upstream](https://img.shields.io/badge/upstream-Tianshu--harness-181717?logo=github)](https://github.com/Primordial-Order/Tianshu-harness)
 [![Forum](https://img.shields.io/badge/forum-tianshu.club-2563eb)](https://tianshu.club/)
 
 [中文](README.md) · English
@@ -173,7 +173,7 @@ npm run build
 | Destination | About |
 |---|---|
 | **[Tianshu Harness website](https://tianshuharness.com/)** | Official website and project overview |
-| **[Tianshu-harness upstream](https://github.com/huiliyi37/Tianshu-harness)** | Upstream source code, issues, and releases |
+| **[Tianshu-harness upstream](https://github.com/Primordial-Order/Tianshu-harness)** | Upstream source code, issues, and releases |
 | **[Tianshu forum](https://tianshu.club/)** | User discussions, experience sharing, and support |
 
 ## Community ecosystem
@@ -190,4 +190,4 @@ npm run build
 
 ## License and provenance
 
-Open source under [Apache-2.0](LICENSE). The terminal renderer evolved from the author's [Tianshu-harness](https://github.com/huiliyi37/Tianshu-harness). See [SOURCE-MAP.md](SOURCE-MAP.md) and [NOTICE](NOTICE) for file-level provenance and modification notices.
+Open source under [Apache-2.0](LICENSE). The terminal renderer evolved from the author's [Tianshu-harness](https://github.com/Primordial-Order/Tianshu-harness). See [SOURCE-MAP.md](SOURCE-MAP.md) and [NOTICE](NOTICE) for file-level provenance and modification notices.

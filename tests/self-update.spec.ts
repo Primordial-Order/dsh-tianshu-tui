@@ -35,8 +35,8 @@ describe('isNpmVersionSpec', () => {
   })
 
   it('拒绝 git / 本地 / workspace spec', () => {
-    expect(isNpmVersionSpec('github:huiliyi37/dsh-tianshu-tui')).toBe(false)
-    expect(isNpmVersionSpec('git+https://github.com/huiliyi37/dsh-tianshu-tui.git')).toBe(false)
+    expect(isNpmVersionSpec('github:Primordial-Order/dsh-tianshu-tui')).toBe(false)
+    expect(isNpmVersionSpec('git+https://github.com/Primordial-Order/dsh-tianshu-tui.git')).toBe(false)
     expect(isNpmVersionSpec('link:/tmp/dsh-tui')).toBe(false)
     expect(isNpmVersionSpec('file:../dsh-tui')).toBe(false)
     expect(isNpmVersionSpec('workspace:*')).toBe(false)
@@ -103,7 +103,7 @@ describe('planSelfUpdate', () => {
       env: {},
       currentVersion: '0.1.0-rc.6',
       profileDir: '/tmp/profile',
-      installSpec: 'github:huiliyi37/dsh-tianshu-tui',
+      installSpec: 'github:Primordial-Order/dsh-tianshu-tui',
       latest: '0.1.0-rc.7',
     })).toEqual({ action: 'skip', reason: 'not-npm' })
   })

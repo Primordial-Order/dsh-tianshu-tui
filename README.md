@@ -3,12 +3,12 @@
 **把 DeepSeek Harness 变成完整、流畅的终端编程工作区。**
 
 [![npm](https://img.shields.io/npm/v/@huiliyi37/dsh-tianshu-tui.svg)](https://www.npmjs.com/package/@huiliyi37/dsh-tianshu-tui)
-[![GitHub release](https://img.shields.io/github/v/release/huiliyi37/dsh-tianshu-tui?include_prereleases)](https://github.com/huiliyi37/dsh-tianshu-tui/releases)
+[![GitHub release](https://img.shields.io/github/v/release/Primordial-Order/dsh-tianshu-tui?include_prereleases)](https://github.com/Primordial-Order/dsh-tianshu-tui/releases)
 [![Node](https://img.shields.io/node/v/@huiliyi37/dsh-tianshu-tui.svg)](https://www.npmjs.com/package/@huiliyi37/dsh-tianshu-tui)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![dshfind](https://dshfind.com/api/badge/huiliyi37/dsh-tianshu-tui?lang=zh)](https://dshfind.com/zh/plugins/huiliyi37/dsh-tianshu-tui?ref=badge)
+[![dshfind](https://dshfind.com/api/badge/Primordial-Order/dsh-tianshu-tui?lang=zh)](https://dshfind.com/zh/plugins/Primordial-Order/dsh-tianshu-tui?ref=badge)
 [![官网](https://img.shields.io/badge/website-tianshuharness.com-0f766e)](https://tianshuharness.com/)
-[![上游项目](https://img.shields.io/badge/upstream-Tianshu--harness-181717?logo=github)](https://github.com/huiliyi37/Tianshu-harness)
+[![上游项目](https://img.shields.io/badge/upstream-Tianshu--harness-181717?logo=github)](https://github.com/Primordial-Order/Tianshu-harness)
 [![论坛](https://img.shields.io/badge/forum-tianshu.club-2563eb)](https://tianshu.club/)
 
 中文 · [English](README.en.md)
@@ -174,7 +174,7 @@ npm run build
 | 入口 | 说明 |
 |---|---|
 | **[天枢 Harness 官网](https://tianshuharness.com/)** | 官方网站与项目介绍 |
-| **[Tianshu-harness 上游项目](https://github.com/huiliyi37/Tianshu-harness)** | 上游源码、Issue 与版本动态 |
+| **[Tianshu-harness 上游项目](https://github.com/Primordial-Order/Tianshu-harness)** | 上游源码、Issue 与版本动态 |
 | **[天枢论坛](https://tianshu.club/)** | 使用交流、经验分享与问题讨论 |
 
 ## 社区生态
@@ -191,4 +191,4 @@ npm run build
 
 ## 许可与来源
 
-基于 [Apache-2.0](LICENSE) 开源。终端渲染核心源自作者的 [Tianshu-harness](https://github.com/huiliyi37/Tianshu-harness) 项目并持续演进，文件级来源与修改说明见 [SOURCE-MAP.md](SOURCE-MAP.md) 和 [NOTICE](NOTICE)。
+基于 [Apache-2.0](LICENSE) 开源。终端渲染核心源自作者的 [Tianshu-harness](https://github.com/Primordial-Order/Tianshu-harness) 项目并持续演进，文件级来源与修改说明见 [SOURCE-MAP.md](SOURCE-MAP.md) 和 [NOTICE](NOTICE)。

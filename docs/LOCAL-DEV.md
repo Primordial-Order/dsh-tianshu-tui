@@ -85,7 +85,7 @@ node vendor/dsh-runtime/node_modules/@deepseek-ai/dsh/lib/bin.js \
 | 官方生态 base | `@deepseek-ai/dsh-base` 0.2.0-rc.1（npm `next` 标签） |
 | Node / pnpm | v24.1.0 / pnpm v10.32.1（PATH 有） |
 | API key 配置位 | `~/.dsh/.env` 的 `DEEPSEEK_API_KEY`（dev.sh 自动加载） |
-| git remote | `github` → huiliyi37/dsh-tianshu-tui；`omdsh` → omdsh-dev fork；`origin` 本地 bundle 勿推 |
+| git remote | `github` → Primordial-Order/dsh-tianshu-tui；`omdsh` → omdsh-dev fork；`origin` 本地 bundle 勿推 |
 
 ## 五、同机三个"TUI"项目区分（易混淆）
 

@@ -189,7 +189,7 @@
 
 ## [0.1.2-rc.31] - 2026-09-14
 
-修复 [#58](https://github.com/huiliyi37/dsh-tianshu-tui/issues/58)：0.1.5 宿主上正常回合的助手正文不渲染。
+修复 [#58](https://github.com/Primordial-Order/dsh-tianshu-tui/issues/58)：0.1.5 宿主上正常回合的助手正文不渲染。
 
 - **根因** — 0.1.5 的 agent-loop 只在**报错/中断路径**落 `assistant/attempt` 事件；正常成功回合直接落 `assistant/message`（正文在 `data.message.content` + 内嵌 `data.stream`）。rc.30 的实时渲染只消费 attempt → 正常回合正文被静默丢弃（replay 路径不受影响，重开会话才见答案——极易误判为模型/网络问题）。
 - **修复** — `handleStreamEvent` 的 `assistant/message` 分支：本 step 无流式增量（`streamedStepText` 把关，中断残文路径不重复）时回退渲染 message **内嵌的精确流**（与真流式同一管线：节流切块/推理通道/时间戳）；内嵌流为空的旧宿主/合成事件再兜底折 `message.content` 的 text 块——正文绝不静默丢弃。attempt 分支与回退共用提取出的 `ingestAssistantStream`。
@@ -244,7 +244,7 @@ blue「蓝鲸抱星 + 艺术字大标题」默认登场，star「紫鲸举星 + 
 
 ## [0.1.2-rc.28] - 2026-08-29
 
-回应 [#55](https://github.com/huiliyi37/dsh-tianshu-tui/issues/55) 的 vim 模式优化一轮 + 细节复盘三连。
+回应 [#55](https://github.com/Primordial-Order/dsh-tianshu-tui/issues/55) 的 vim 模式优化一轮 + 细节复盘三连。
 
 - **vim 光标形态分模式（#55-1）** — NORMAL 反色块（原字符反色，#50 语义）、insert 竖线（占格不吞字符，ASCII 档 `|`）；空值占位/折行/行尾三路径全覆盖，非 vim 行为逐字节不变
 - **历史搜索两阶段输入（#55-2）** — 编辑段所有字符（含 n/N/p/P）都进搜索词——此前搜索词打不出 n/N；`Enter` 确认进跳转段（`n`/`N` 下一个、`p`/`P` 上一个、再按 `Enter` 回编辑）；搜索栏显式标注「搜索会话历史」防语义误解
@@ -287,16 +287,16 @@ P0 交互三连：键位/命令/提示统一 action registry、审批卡六档�
 
 ## [0.1.2-rc.24] - 2026-08-27
 
-vi/vim 编辑模式完整落地（[#51](https://github.com/huiliyi37/dsh-tianshu-tui/issues/51)）+ 内置 LSP 三件套的 profile 装配修复（[#54](https://github.com/huiliyi37/dsh-tianshu-tui/issues/54)：启动崩溃 ERR_MODULE_NOT_FOUND）。
+vi/vim 编辑模式完整落地（[#51](https://github.com/Primordial-Order/dsh-tianshu-tui/issues/51)）+ 内置 LSP 三件套的 profile 装配修复（[#54](https://github.com/Primordial-Order/dsh-tianshu-tui/issues/54)：启动崩溃 ERR_MODULE_NOT_FOUND）。
 
-- **vi/vim 编辑键位完整支持（[#51](https://github.com/huiliyi37/dsh-tianshu-tui/issues/51)）** — 输入行 Esc 进 NORMAL（底部 `-- NORMAL --` 标签，insert 态隐藏），键位表对标 Claude Code interactive-mode：`h j k l Space`、`w e b W B E`、`0 $ ^`、`gg G`、`f F t T ; ,` 导航与查找重放；`d c y × motion` + 数字前缀（`2dd` / `3w` / `2fa`）；文本对象 `iw aw iW aW`；行级 `dd cc yy Y` 与 `p P` 行级粘贴；`x X D C s S r o O J u` / `Ctrl+R`；`.` 重放上一条变更（o/C/cw 等进入插入段的连打一并复现）。visual `v/V` 选区两端含光标下字符（vim 归属语义）。多行草稿 j/k 保持列移动，单行边缘翻历史；词类口径 `\w + CJK`——中文连续段成词不逐字跳
+- **vi/vim 编辑键位完整支持（[#51](https://github.com/Primordial-Order/dsh-tianshu-tui/issues/51)）** — 输入行 Esc 进 NORMAL（底部 `-- NORMAL --` 标签，insert 态隐藏），键位表对标 Claude Code interactive-mode：`h j k l Space`、`w e b W B E`、`0 $ ^`、`gg G`、`f F t T ; ,` 导航与查找重放；`d c y × motion` + 数字前缀（`2dd` / `3w` / `2fa`）；文本对象 `iw aw iW aW`；行级 `dd cc yy Y` 与 `p P` 行级粘贴；`x X D C s S r o O J u` / `Ctrl+R`；`.` 重放上一条变更（o/C/cw 等进入插入段的连打一并复现）。visual `v/V` 选区两端含光标下字符（vim 归属语义）。多行草稿 j/k 保持列移动，单行边缘翻历史；词类口径 `\w + CJK`——中文连续段成词不逐字跳
 - **`/vim [on|off|default]` 运行时开关 + 启动默认持久化** — 无参切换、带参定向；`default` 写入本地 prefs（重启仍生效）；宿主显式传入 `vimEnabled` 配置时优先于 prefs。NORMAL 态 `/` 打开历史搜索 overlay（同 `Ctrl+F`）
-- **内置 LSP 三件套依赖闭包补齐（[#54](https://github.com/huiliyi37/dsh-tianshu-tui/issues/54)）** — rc.23 起三件套把运行时依赖声明为 peerDependencies，pnpm `autoInstallPeers:false` 下不会自动补装，启动即 `ERR_MODULE_NOT_FOUND` 整树失败。现由 TUI 显式声明全部 `@huiliyi37/*` 运行时依赖（cordis / dsh-brand / dsh-llm / dsh-fs / dsh-subprocess / dsh-timeout / dsh-tools / dsh-scope / dsh-agent / dsh-attachment / dsh-code-runtime / dsh-sandbox / dsh-session / dsh-invariants / dsh-system-prompt，统一钉 0.6.0），并新增 bundle 契约守卫防再发
+- **内置 LSP 三件套依赖闭包补齐（[#54](https://github.com/Primordial-Order/dsh-tianshu-tui/issues/54)）** — rc.23 起三件套把运行时依赖声明为 peerDependencies，pnpm `autoInstallPeers:false` 下不会自动补装，启动即 `ERR_MODULE_NOT_FOUND` 整树失败。现由 TUI 显式声明全部 `@huiliyi37/*` 运行时依赖（cordis / dsh-brand / dsh-llm / dsh-fs / dsh-subprocess / dsh-timeout / dsh-tools / dsh-scope / dsh-agent / dsh-attachment / dsh-code-runtime / dsh-sandbox / dsh-session / dsh-invariants / dsh-system-prompt，统一钉 0.6.0），并新增 bundle 契约守卫防再发
 
 
-社区反馈[vim 编辑模式](https://github.com/huiliyi37/dsh-tianshu-tui/issues/51)：快捷键都用习惯了。
+社区反馈[vim 编辑模式](https://github.com/Primordial-Order/dsh-tianshu-tui/issues/51)：快捷键都用习惯了。
 
-- **vi/vim 编辑键位完整支持（[#51](https://github.com/huiliyi37/dsh-tianshu-tui/issues/51)）** — 输入行 Esc 进 NORMAL（底部 `-- NORMAL --` 标签，insert 态隐藏），键位表对标 Claude Code interactive-mode：`h j k l Space`、`w e b W B E`、`0 $ ^`、`gg G`、`f F t T ; ,` 导航与查找重放；`d c y × motion` + 数字前缀（`2dd` / `3w` / `2fa`）；文本对象 `iw aw iW aW`；行级 `dd cc yy Y` 与 `p P` 行级粘贴；`x X D C s S r o O J u` / `Ctrl+R`；`.` 重放上一条变更（o/C/cw 等进入插入段的连打一并复现）。visual `v/V` 选区两端含光标下字符（vim 归属语义）。多行草稿 j/k 保持列移动，单行边缘翻历史；词类口径 `\w + CJK`——中文连续段成词不逐字跳
+- **vi/vim 编辑键位完整支持（[#51](https://github.com/Primordial-Order/dsh-tianshu-tui/issues/51)）** — 输入行 Esc 进 NORMAL（底部 `-- NORMAL --` 标签，insert 态隐藏），键位表对标 Claude Code interactive-mode：`h j k l Space`、`w e b W B E`、`0 $ ^`、`gg G`、`f F t T ; ,` 导航与查找重放；`d c y × motion` + 数字前缀（`2dd` / `3w` / `2fa`）；文本对象 `iw aw iW aW`；行级 `dd cc yy Y` 与 `p P` 行级粘贴；`x X D C s S r o O J u` / `Ctrl+R`；`.` 重放上一条变更（o/C/cw 等进入插入段的连打一并复现）。visual `v/V` 选区两端含光标下字符（vim 归属语义）。多行草稿 j/k 保持列移动，单行边缘翻历史；词类口径 `\w + CJK`——中文连续段成词不逐字跳
 - **`/vim [on|off|default]` 运行时开关 + 启动默认持久化** — 无参切换、带参定向；`default` 写入本地 prefs（重启仍生效）；宿主显式传入 `vimEnabled` 配置时优先于 prefs。NORMAL 态 `/` 打开历史搜索 overlay（同 `Ctrl+F`）
 
 ## [0.1.2-rc.23] - 2026-08-27
@@ -321,9 +321,9 @@ LSP 模型工具面随包内置：装 TUI 一个包即得展示桥 + 模型工�
 
 社区反馈三连修：光标体验、更新后 preset 缺省、SSE 畸形载荷根因定位。
 
-- **输入框光标反色化（[#50](https://github.com/huiliyi37/dsh-tianshu-tui/issues/50)）** — 行中光标改为原字符反色高亮，不再插入占位块 █：移动光标不再推移左右字符，中文宽度守恒（旧实现占 1 格，CJK 帧还会缩行）；行尾无字符时保留块 █；选区覆盖光标格不嵌套包裹；IME 硬件光标锚定契约不变
-- **preset 缺省 standard（[#48](https://github.com/huiliyi37/dsh-tianshu-tui/issues/48)）** — 新会话与旧会话恢复未指定预设时插件侧显式 mount `standard`，不再依赖 bundle patch 的 `config.default`（旧 profile 装配会忽略该键，更新后新会话直接进入无工具面 agent）；`agent-presets` 服务缺失时启动即 ⚠ 提示重装命令，不再静默跳过
-- **malformed SSE payload 根因定位（[#49](https://github.com/huiliyi37/dsh-tianshu-tui/issues/49)）** — 缺陷在宿主包 `dsh-llm-deepseek`（最新 0.1.1-rc.2 仍在）：SSE 翻译层把空值 `data:` 心跳帧当 JSON 解析即抛，大上下文恢复会话的长静默窗口必现；已提交官方公测反馈仓 [dsh-external/issues#609](https://github.com/dsh-external/issues/issues/609)，等宿主发版解决
+- **输入框光标反色化（[#50](https://github.com/Primordial-Order/dsh-tianshu-tui/issues/50)）** — 行中光标改为原字符反色高亮，不再插入占位块 █：移动光标不再推移左右字符，中文宽度守恒（旧实现占 1 格，CJK 帧还会缩行）；行尾无字符时保留块 █；选区覆盖光标格不嵌套包裹；IME 硬件光标锚定契约不变
+- **preset 缺省 standard（[#48](https://github.com/Primordial-Order/dsh-tianshu-tui/issues/48)）** — 新会话与旧会话恢复未指定预设时插件侧显式 mount `standard`，不再依赖 bundle patch 的 `config.default`（旧 profile 装配会忽略该键，更新后新会话直接进入无工具面 agent）；`agent-presets` 服务缺失时启动即 ⚠ 提示重装命令，不再静默跳过
+- **malformed SSE payload 根因定位（[#49](https://github.com/Primordial-Order/dsh-tianshu-tui/issues/49)）** — 缺陷在宿主包 `dsh-llm-deepseek`（最新 0.1.1-rc.2 仍在）：SSE 翻译层把空值 `data:` 心跳帧当 JSON 解析即抛，大上下文恢复会话的长静默窗口必现；已提交官方公测反馈仓 [dsh-external/issues#609](https://github.com/dsh-external/issues/issues/609)，等宿主发版解决
 
 
 ## [0.1.2-rc.20] - 2026-08-27
@@ -345,7 +345,7 @@ LSP 模型工具面随包内置：装 TUI 一个包即得展示桥 + 模型工�
 
 装本包即可 `/preset` 切换官方 shipped 面；列表写清每套能力与工具，footer 露出当前短名。
 
-- **TUI 按 web 组 agent 面（[#47](https://github.com/huiliyi37/dsh-tianshu-tui/issues/47)）** — 本包 bundle 挂官方 `agent-presets` 并关掉 host agent 面；`plugin add` 本包即可 `/preset` 切换官方 shipped 预设，不必手改 profile `cordis.patch.yml`
+- **TUI 按 web 组 agent 面（[#47](https://github.com/Primordial-Order/dsh-tianshu-tui/issues/47)）** — 本包 bundle 挂官方 `agent-presets` 并关掉 host agent 面；`plugin add` 本包即可 `/preset` 切换官方 shipped 预设，不必手改 profile `cordis.patch.yml`
 - **`/preset` 补能力与工具集** — 标准 / PTC / 极简 / 创造各列一句话能力 + 工具行；footer 与欢迎顶栏显示短名；`ptc`/`creative` 是 `code`/`cordis` 的别名
 - **glance 上下文占用条** — `上下文 N%` 后跟 8 格占用/剩余条（`▓`/`░`；ascii 回退 `[====----]`）
 - **`/session` 按日历分组** — 选择器与 `/session list` 按今天 / 昨天 / 本周 / 更早分组；↑↓ 跳过分组头
@@ -376,7 +376,7 @@ LSP 模型工具面随包内置：装 TUI 一个包即得展示桥 + 模型工�
 
 `/preset` 注入降级版本。
 
-- **`/preset` 不再 `without inject`（[#46](https://github.com/huiliyi37/dsh-tianshu-tui/issues/46)）** — 未挂上 `agentPresets` 时，经 `reflect.get('agentPresets', false)` 读可选服务，回显「服务不可用」而不抛 `cannot get property "agentPresets" without inject`（与 `/compact` `/goal` 同款）；跟仓 `lib/index.js` 已对齐，`github:` 安装也会吃到修复。要真正启用预设，见上方「启用 agent 预设」：装包 **并且** 写入 profile `cordis.patch.yml`（[#47](https://github.com/huiliyi37/dsh-tianshu-tui/issues/47)）
+- **`/preset` 不再 `without inject`（[#46](https://github.com/Primordial-Order/dsh-tianshu-tui/issues/46)）** — 未挂上 `agentPresets` 时，经 `reflect.get('agentPresets', false)` 读可选服务，回显「服务不可用」而不抛 `cannot get property "agentPresets" without inject`（与 `/compact` `/goal` 同款）；跟仓 `lib/index.js` 已对齐，`github:` 安装也会吃到修复。要真正启用预设，见上方「启用 agent 预设」：装包 **并且** 写入 profile `cordis.patch.yml`（[#47](https://github.com/Primordial-Order/dsh-tianshu-tui/issues/47)）
 
 
 ## [0.1.2-rc.15] - 2026-08-25
@@ -446,10 +446,10 @@ tianshu-public 修复回流版本：上游 8 月中旬以来 10 项 fix(tui) 全
 
 更新一步到位 + Windows 平台兼容 + 命令输入容错。
 
-- **更新后自动重启（[#34](https://github.com/huiliyi37/dsh-tianshu-tui/issues/34)）** — 启动自更新落盘后自动重启生效（会话未开始工作时；已工作时只提示不打断）；`/restart` 命令手动重启同一进程（更新后不用再 `/exit` + 手动重跑）
+- **更新后自动重启（[#34](https://github.com/Primordial-Order/dsh-tianshu-tui/issues/34)）** — 启动自更新落盘后自动重启生效（会话未开始工作时；已工作时只提示不打断）；`/restart` 命令手动重启同一进程（更新后不用再 `/exit` + 手动重跑）
 - **自更新按锁文件选包管理器** — pnpm/npm/yarn 管理的 profile 各自走对应安装器，不再硬编码 pnpm（npm/yarn 用户不再混入 pnpm 锁文件）
-- **`/help` 修复（[#36](https://github.com/huiliyi37/dsh-tianshu-tui/issues/36)）** — 此前一直报 `cannot get property "tui" without inject`，现经命令工厂注入正常列出全部命令
-- **Tab 命令菜单（[#31](https://github.com/huiliyi37/dsh-tianshu-tui/issues/31) 跟进）** — 空输入框按 Tab 弹出全部命令菜单，选命令回车直接执行（`/model` `/theme` `/session` 直接进选择器），省去输入命令名一步（参考 Claude Code）
+- **`/help` 修复（[#36](https://github.com/Primordial-Order/dsh-tianshu-tui/issues/36)）** — 此前一直报 `cannot get property "tui" without inject`，现经命令工厂注入正常列出全部命令
+- **Tab 命令菜单（[#31](https://github.com/Primordial-Order/dsh-tianshu-tui/issues/31) 跟进）** — 空输入框按 Tab 弹出全部命令菜单，选命令回车直接执行（`/model` `/theme` `/session` 直接进选择器），省去输入命令名一步（参考 Claude Code）
 - **Windows/PowerShell 兼容** — Ctrl+C 打断不再触发「输入框消失」（0x03 字节与 SIGINT 双触发去重 + SIGINT 双注册 + 退出时终端兜底恢复）
 - **`/` 开头文件路径容错** — `/src/main.ts`、`~/xxx`、Windows 盘符 `C:\...` 等路径不再被误判为 slash 命令报「未知命令」
 - **打断恢复加固** — abort 时强制释放全屏 overlay（命令面板/搜索等），主屏输入框下一帧必然恢复；补「打断后输入框可见」回归测试
@@ -475,13 +475,13 @@ tianshu-public 修复回流版本：上游 8 月中旬以来 10 项 fix(tui) 全
 
 交互式选择器、Claude Code 对标补强、workflow 观察面、审计修复。
 
-- **交互式选择器（[#31](https://github.com/huiliyi37/dsh-tianshu-tui/issues/31)）** — `/theme` `/model` `/session` 无参数回车即打开选择器：↑/↓（j/k）选择、PageUp/PageDown 翻页、Enter 确认、Esc 关闭，当前值 ● 高亮；模型列表来自 llm 目录，有参数用法不变
+- **交互式选择器（[#31](https://github.com/Primordial-Order/dsh-tianshu-tui/issues/31)）** — `/theme` `/model` `/session` 无参数回车即打开选择器：↑/↓（j/k）选择、PageUp/PageDown 翻页、Enter 确认、Esc 关闭，当前值 ● 高亮；模型列表来自 llm 目录，有参数用法不变
 - **成本与上下文水位** — footer 新增 $ 成本估算（flash/pro 内置定价表，未知模型不猜价）；上下文占用 ≥95% 前缀 ⚠
 - **git 未提交提示** — footer 显示 `●N`（未提交文件数，回合边界刷新）
 - **`/help` 命令** — 注册表驱动的全部命令清单（`/help <cmd>` 单条详情）
 - **工具卡手动展开** — 空输入 Enter 切换最后一张进行中工具卡，展开显示参数 JSON
 - **workflow 面板观察面** — 运行时长改真实差值（此前误显时间戳）、meta 补全（run 名/描述/阶段数）、`workflow/log` 叙述行进展开视图
-- **审计修复（[#30](https://github.com/huiliyi37/dsh-tianshu-tui/issues/30)）** — `dsh.runtime: "host"` 声明 + 4 处 subprocess 固定 argv 化（execSync → execFileSync）
+- **审计修复（[#30](https://github.com/Primordial-Order/dsh-tianshu-tui/issues/30)）** — `dsh.runtime: "host"` 声明 + 4 处 subprocess 固定 argv 化（execSync → execFileSync）
 - 工程：`lib` bundle 随版本重建跟仓
 
 已装 `0.1.x-rc.6` 的用户下次启动会自动写入 profile。看到「插件已更新到 …，请重启 dsh 后生效」后重启即可。
@@ -507,7 +507,7 @@ tianshu-public 修复回流版本：上游 8 月中旬以来 10 项 fix(tui) 全
 
 退出时恢复终端光标并把 TTY 还给 shell；新增 `/exit`。
 
-- `Ctrl+Q` / `/exit` 退出后恢复硬件光标，经宿主退出把终端还给 shell（[#22](https://github.com/huiliyi37/dsh-tianshu-tui/issues/22)）
+- `Ctrl+Q` / `/exit` 退出后恢复硬件光标，经宿主退出把终端还给 shell（[#22](https://github.com/Primordial-Order/dsh-tianshu-tui/issues/22)）
 - 无 launcher 宿主服务时 TUI 不再静默卡死
 - 全屏 overlay 不再被流式输出盖住；Esc/Ctrl+C 关闭命令面板时不误提交
 - 空闲空输入需连按两次 Ctrl+C 才退出；等待回复提示不再在回合结束后误显示

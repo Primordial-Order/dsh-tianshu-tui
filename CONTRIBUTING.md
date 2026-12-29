@@ -75,6 +75,6 @@ npm publish(`--tag latest`)、GitHub Release。硬约束:不推 `origin`(本地 
 
 ## 社区
 
-- 主仓:https://github.com/huiliyi37/dsh-tianshu-tui(Issue / Release 开在这里)
+- 主仓:https://github.com/Primordial-Order/dsh-tianshu-tui(Issue / Release 开在这里)
 - 组织 fork:https://github.com/omdsh-dev/dsh-tianshu-tui(镜像代码与 tag)
 - 友情链接见根 README 末尾(Web UI、插件导航等社区项目)

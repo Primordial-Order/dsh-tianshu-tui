@@ -54,7 +54,7 @@ tsc -p vision-ask/tsconfig.json --noEmit
 
 发版按 [docs/RELEASE.md](docs/RELEASE.md)（主仓 + `omdsh-dev` fork 双推、npm `--tag latest`）。
 
-- 主仓：https://github.com/huiliyi37/dsh-tianshu-tui（remote `github`）
+- 主仓：https://github.com/Primordial-Order/dsh-tianshu-tui（remote `github`）
 - 组织 fork：https://github.com/omdsh-dev/dsh-tianshu-tui（remote `omdsh`）
 - `origin` 是本地 bundle，不要推
 

@@ -2,7 +2,7 @@
 Copyright (c) 2025-2026 DeepSeek Harness contributors
 
 This package redistributes and adapts the terminal UI rendering engine of
-Tianshu (天枢, formerly codenamed Rivet; https://github.com/huiliyi37/Tianshu-Tui),
+Tianshu (天枢, formerly codenamed Rivet; https://github.com/Primordial-Order/Tianshu-harness),
 an Apache-2.0 licensed terminal coding agent runtime:
 
   Copyright 2025-2026 Tianshu Contributors

@@ -23,7 +23,7 @@
 
 | 角色 | 地址 | remote 名 |
 |---|---|---|
-| **主仓**（Issue、tag、GitHub Release、npm `repository`） | https://github.com/huiliyi37/dsh-tianshu-tui | `github` |
+| **主仓**（Issue、tag、GitHub Release、npm `repository`） | https://github.com/Primordial-Order/dsh-tianshu-tui | `github` |
 | **组织 fork**（omdsh-dev 目录入口，与主仓同步） | https://github.com/omdsh-dev/dsh-tianshu-tui | `omdsh` |
 | 本地备份 bundle | `/tmp/dsh-backup/dsh-tui-baseline.bundle` | `origin` |
 
@@ -101,7 +101,7 @@ README「更新说明」的 GitHub Release 链接指向 `releases/tag/v<version>
 ```sh
 git tag -a v<version> -m "<version>"
 git push github v<version>
-gh release create v<version> --repo huiliyi37/dsh-tianshu-tui --latest \
+gh release create v<version> --repo Primordial-Order/dsh-tianshu-tui --latest \
   --title "<version>" --notes-file <(sed -n "/^## \[<version>\]/,/^## /p" CHANGELOG.md | head -n -1)
 git push omdsh v<version>
 ```
@@ -173,7 +173,7 @@ rc.13 实测两坑（2026-08-22）：
 
 ```sh
 HTTP_PROXY=http://127.0.0.1:7890 HTTPS_PROXY=http://127.0.0.1:7890 \
-  rtk gh release create v<version> --repo huiliyi37/dsh-tianshu-tui \
+  rtk gh release create v<version> --repo Primordial-Order/dsh-tianshu-tui \
   --title "v<version>" --notes "<与 README 更新说明一致的要点>"
 ```
 

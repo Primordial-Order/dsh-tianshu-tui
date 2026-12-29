@@ -10,7 +10,7 @@ DeepSeek Harness（DSH）LSP 插件：**模型工具面 + 共享服务**。
 
 ## 安装
 
-**随 [@huiliyi37/dsh-tianshu-tui](https://github.com/huiliyi37/dsh-tianshu-tui) 内置**（rc.22 起）：装 TUI 一个包即得模型工具面 + 展示桥，bundle patch 自动 insert，无需单独安装。
+**随 [@huiliyi37/dsh-tianshu-tui](https://github.com/Primordial-Order/dsh-tianshu-tui) 内置**（rc.22 起）：装 TUI 一个包即得模型工具面 + 展示桥，bundle patch 自动 insert，无需单独安装。
 
 旧社区安装方式（与 TUI 内置版二选一，同时装配会重复注册同名工具，请先移除旧版）：
 
@@ -83,5 +83,5 @@ npm run build
 ## 来源
 
 LSP 客户端核心（rpc / manager / multi-manager / server-registry）移植自
-[天枢 Tianshu](https://github.com/huiliyi37/Tianshu-Tui) `src/lsp/`
+[天枢 Tianshu](https://github.com/Primordial-Order/Tianshu-harness) `src/lsp/`
 （Apache-2.0 上游；本包按 MIT 分发，上游许可声明见 `NOTICE`）。

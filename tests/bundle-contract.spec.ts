@@ -1,7 +1,7 @@
 /**
  * 发布契约：github: / npm 安装读的是 lib/*.js，不是 src。
  * harness 仓根包 @deepseek-ai/dsh-root 不发布；bundle 一旦 import 它，真实安装必炸
- * （https://github.com/huiliyi37/dsh-tianshu-tui/issues/1）。
+ * （https://github.com/Primordial-Order/dsh-tianshu-tui/issues/1）。
  */
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
