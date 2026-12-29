@@ -39,7 +39,7 @@
 | Node.js | `>=24.9.0` |
 | 包管理器 | 装插件用 [`pnpm`](https://pnpm.io/installation)（宿主 profile 解析依赖，可由 `corepack enable` 启用）；**仓库开发与 CI 用 `npm`，`package-lock.json` 是唯一锁** |
 | DeepSeek Harness | `@deepseek-ai/dsh@0.4.0-rc.1`（当前 npm `latest` 与 `next` 通道版本） |
-| 本插件 | `@huiliyi37/dsh-tianshu-tui@1.0.0-rc.10` |
+| 本插件 | `@huiliyi37/dsh-tianshu-tui@1.0.0-rc.11` |
 
 > 本包 `engines.dsh` 声明兼容范围 `>=0.4.0-rc.1 <0.5.0-0`（整条 `0.4.0` 补丁线）；安装命令显式钉死本版实测验证的 `0.4.0-rc.1`，不跟随会跨线漂移的 tag，宿主不会把未验证的组合跑起来；同一 `0.4.0` 补丁线内再发 rc 不需要本包跟版。
 
@@ -49,12 +49,12 @@
 
 ```sh
 # macOS / Linux
-bash <(curl -fsSL https://raw.githubusercontent.com/huiliyi37/dsh-tianshu-tui/main/scripts/install-tui.sh)
+bash <(curl -fsSL https://raw.githubusercontent.com/Primordial-Order/dsh-tianshu-tui/main/scripts/install-tui.sh)
 ```
 
 ```powershell
 # Windows PowerShell
-powershell -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/huiliyi37/dsh-tianshu-tui/main/scripts/install-tui.ps1 | iex"
+powershell -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/Primordial-Order/dsh-tianshu-tui/main/scripts/install-tui.ps1 | iex"
 ```
 
 只安装、不启动：macOS/Linux 在命令末尾加 `--no-launch`；Windows 克隆仓库后运行 `powershell -ExecutionPolicy Bypass -File scripts\install-tui.ps1 -NoLaunch`。
@@ -125,7 +125,9 @@ pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 --profile tui
 pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
 ```
 
-当前版本：**[`1.0.0-rc.10`](https://github.com/huiliyi37/dsh-tianshu-tui/releases/tag/v1.0.0-rc.10)**，适配宿主 `0.2.2-rc.5`。本版优化流式首字延迟：首个文本 delta 同步穿透渲染，首字可见延迟从「最多等一个 120ms ticker」降到 ≤16ms 帧合并（每步只触发一次，稳态帧率不变）；ticker 去掉每帧重复的活动项 fold；补齐 `--debug-perf` 的 delta / flush 采样点。
+当前版本：**[`1.0.0-rc.11`](https://github.com/Primordial-Order/dsh-tianshu-tui/releases/tag/v1.0.0-rc.11)**，适配宿主 `0.4.0-rc.1`。本版升级兼容门与依赖线至 `>=0.4.0-rc.1 <0.5.0-0`（Cordis `~4.3.0`），移除上游已下线的 `dsh-workflow*` 装配并对齐 `agents.createFromData` 分叉及 `compaction` / `jobs` / `permissionPresets` 服务契约；新增启动自更新的 `engines.dsh` 宿主兼容校验，修复 pnpm 12 下 `pnpm dlx` 的构建确认阻塞，并收敛正文列表字形与 metrics 缓存段静默阈值。
+
+> **从 `1.0.0-rc.10` 及更早版本升级注意**：本版面向宿主 `0.4.0` 线，升级插件时请同步将启动与安装命令中的宿主版本从 `@deepseek-ai/dsh@0.2.2-rc.5` 更新为 `@deepseek-ai/dsh@0.4.0-rc.1`（或重跑上方一键安装脚本）。
 
 升级到本版可在 TUI 中执行 `/update` 后重启，或重跑上方的 `plugin add` 命令。完整版本历史见 [CHANGELOG.md](CHANGELOG.md)，TUI 内可输入 `/changelog` 查看。
 

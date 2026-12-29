@@ -38,7 +38,7 @@ It is a **presentation-only plugin**: agent state comes from the session event s
 | Node.js | `>=24.9.0` |
 | Package manager | [`pnpm`](https://pnpm.io/installation) installs the plugin (the host profile resolves its dependencies; enable with `corepack enable`). **Repo development and CI use `npm`; `package-lock.json` is the only lockfile** |
 | DeepSeek Harness | `@deepseek-ai/dsh@0.4.0-rc.1` (current npm `latest` and `next` channel version) |
-| This plugin | `@huiliyi37/dsh-tianshu-tui@1.0.0-rc.10` |
+| This plugin | `@huiliyi37/dsh-tianshu-tui@1.0.0-rc.11` |
 
 > This plugin's `engines.dsh` declares `>=0.4.0-rc.1 <0.5.0-0` (the `0.4.0` patch line); the install commands pin `0.4.0-rc.1`, the version validated for this branch, instead of following a moving tag so the host never runs an untested pair. Within the `0.4.0` patch line no matching plugin release is needed. This package is not a standalone CLI.
 
@@ -48,12 +48,12 @@ The installer checks Node/pnpm, installs the official CLI, wires the plugin, and
 
 ```sh
 # macOS / Linux
-bash <(curl -fsSL https://raw.githubusercontent.com/huiliyi37/dsh-tianshu-tui/main/scripts/install-tui.sh)
+bash <(curl -fsSL https://raw.githubusercontent.com/Primordial-Order/dsh-tianshu-tui/main/scripts/install-tui.sh)
 ```
 
 ```powershell
 # Windows PowerShell
-powershell -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/huiliyi37/dsh-tianshu-tui/main/scripts/install-tui.ps1 | iex"
+powershell -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/Primordial-Order/dsh-tianshu-tui/main/scripts/install-tui.ps1 | iex"
 ```
 
 To install without launching, append `--no-launch` on macOS/Linux. On Windows, clone the repository and run `powershell -ExecutionPolicy Bypass -File scripts\install-tui.ps1 -NoLaunch`.
@@ -124,7 +124,9 @@ npm installs check for updates at startup. You can also run `/update` inside the
 pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
 ```
 
-Current release: **[`1.0.0-rc.10`](https://github.com/huiliyi37/dsh-tianshu-tui/releases/tag/v1.0.0-rc.10)**, adapted to host `0.2.2-rc.5`. This release improves streaming latency: the first text delta now renders through a synchronous flush, so first-character visibility drops from up to one 120ms ticker to a ≤16ms frame merge (once per step; steady-state frame rate unchanged). The ticker also no longer folds activity items twice per frame, and `--debug-perf` now reports the previously-empty delta and flush samples.
+Current release: **[`1.0.0-rc.11`](https://github.com/Primordial-Order/dsh-tianshu-tui/releases/tag/v1.0.0-rc.11)**, adapted to host `0.4.0-rc.1`. This release moves `engines.dsh` and host peers to `>=0.4.0-rc.1 <0.5.0-0` (Cordis `~4.3.0`), drops the retired upstream `dsh-workflow*` entries, aligns session forking (`agents.createFromData`) and the `compaction` / `jobs` / `permissionPresets` service seams, checks remote `engines.dsh` before startup self-updates, unblocks pnpm 12 `pnpm dlx` interactive build prompts in the installer scripts, and refines Markdown list-item glyphs and metrics cache-hit silence thresholds.
+
+> **Upgrading from `1.0.0-rc.10` or earlier**: because this release targets the `0.4.0` host line, update your `dsh` launch and install commands from `@deepseek-ai/dsh@0.2.2-rc.5` to `@deepseek-ai/dsh@0.4.0-rc.1` (or rerun the one-click installer above).
 
 Upgrade by running `/update` and restarting, or rerun the `plugin add` command above. See [CHANGELOG.md](CHANGELOG.md) for the full release history, or run `/changelog` inside the TUI.
 

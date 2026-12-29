@@ -3,6 +3,26 @@
 版本更新记录。安装与当前版本见 [README](README.md)；完整历史在此。
 `/changelog` 在 TUI 内查看（默认当前版本，`/changelog all` 全部，`/changelog N` 最近 N 版）。
 
+## [1.0.0-rc.11] - 2026-12-29
+
+### 宿主 0.4.0-rc.1（及 0.3.0 线演进）适配
+
+- **依赖与兼容门跨线升级**：`engines.dsh` 与 `@deepseek-ai/dsh-*` `peerDependencies` 升至 `>=0.4.0-rc.1 <0.5.0-0`（随包与开发依赖钉 `0.4.0-rc.1`），`cordis` 升至 `~4.3.0`、`cordis-plugin-group/include/loader` 升至 `~1.3.0`、`cordis-plugin-timer` 升至 `~1.4.0`、`schemastery` 升至 `~3.21.0`；`vision-ask` 同步升线。
+- **装配补丁与预设同步**：跟进上游 `0.3.0` / `0.4.0` 架构演进，`agent-preset-registry` 改为覆盖式启用、`dsh-tool-cordis/host` 并入 `dsh-cordis-host-runner`、`ptc` 预设切换至 `dsh-tool-registry-ptc`；移除上游 `0.4.0` 已下线的 `dsh-workflow` / `dsh-workflow-ptc` / `dsh-tool-workflow` 依赖与装配行，拆平 `delegation` 分组并为 `standard` 预设补齐 `tool-cordis` 与预设内置 skills（TUI 纯展示侧 `/workflow` 面板改走本地 wire 窄桥接以保留对外部插件的降级兼容）。
+- **会话分叉与反射服务契约对齐**：带历史会话分叉（`/fork`、`/branch`、`/btw`）按 `0.4.0` 契约迁移至 `readonlyView().fork` + `agents.createFromData`（空会话仍走 `agents.create`）；`/compact` 对接 `compaction.compactNow`、`/tasks` 与后台任务通知对接 `jobs`（`JobRegistry.attachController('tui')` + `events.subscribe`）、`/config` 权限段对接 `permissionPresets.current(session)`。
+
+### 自更新与安装体验加固
+
+- **跨宿主线自更新防护**：启动自更新前通过 `evaluatePluginCompatibility` 校验远端 `latest` 的 `engines.dsh` 与当前运行宿主版本兼容性，防止旧版宿主跨线拉取新版插件导致下次启动被兼容门拦截。
+- **pnpm 12 安装与本地开发脚本修复**：`install-tui.sh` / `install-tui.ps1` 为 `pnpm dlx` 显式补齐 `--allow-build` 参数，消除 pnpm 12 在 TTY 下弹出交互构建确认阻塞启动的问题；`dev.sh` / `dev.mjs` / `e2e-tui.sh` 精简为纯离线 `plugin add "link:$ROOT"`（由 CLI 安装锚点直解 `dsh-base`）。
+
+### 界面与渲染稳定性
+
+- **列表字形与指标栏收敛**：Markdown 正文列表项改走 `uiGlyphs().listItem`（Unicode `·` / ASCII `-`），将菱形字形归还给状态与事件语义；metrics 行缓存命中率段增加 `≥99.5%` 静默阈值并消除段组装重复。
+- **内部结构整理**：`commitRows` 分块切片边界抽为纯函数 `chunkRows`（消除 `size ≤ 0` 死循环隐患并补齐边界单测）；推理段落 4 项散落可变状态聚合成单一所有权对象。
+
+验证：lint（0 errors）、typecheck（主仓 + vision-ask 0 errors）、build（`lib/` 零未跟踪/零漂移）；主仓 164 文件 2881 passed、vision-ask 34 passed；`0.4.0-rc.1` 真机 PTY 冒烟与 `e2e:tui` 全 14 项通过。
+
 ## [1.0.0-rc.10] - 2026-11-22
 
 ### 性能
