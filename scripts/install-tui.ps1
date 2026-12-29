@@ -1,4 +1,4 @@
-# dsh-tui 一键安装 + 启动（Windows PowerShell 5.1+ / PowerShell 7）
+﻿# dsh-tui 一键安装 + 启动（Windows PowerShell 5.1+ / PowerShell 7）
 #
 # 用法：
 #   powershell -ExecutionPolicy Bypass -File scripts\install-tui.ps1            # 安装 + 启动
@@ -38,14 +38,19 @@ if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) {
   Say "pnpm 不可直接调用——用 npx -y pnpm 兜底（首次会下载 pnpm）"
 }
 
+$AllowBuilds = @(
+  "--allow-build=@deepseek-ai/dsh-subprocess-local",
+  "--allow-build=koffi",
+  "--allow-build=node-pty",
+  "--allow-build=protobufjs"
+)
+
 function Invoke-Dsh([string[]]$Args) {
-  # 宿主版本显式钉到本版实测的 0.2.2-rc.5。npm 的 next 通道已漂到 0.3.0-rc.1，
-  # 它落在本包 engines.dsh 声明的 0.2.2 补丁线（>=0.2.2-rc.3 <0.3.0-0）之外，
-  # 装上会被宿主兼容门直接拒绝——所以这里不跟随漂移的 tag。
+  # 宿主版本显式钉到本版实测的 0.4.0-rc.1；显式传齐 4 个 --allow-build 避免 pnpm 12 弹出交互构建菜单阻塞启动。
   if (Get-Command pnpm -ErrorAction SilentlyContinue) {
-    & pnpm dlx @deepseek-ai/dsh@0.2.2-rc.5 @Args
+    & pnpm @AllowBuilds dlx @deepseek-ai/dsh@0.4.0-rc.1 @Args
   } else {
-    & npx -y pnpm dlx @deepseek-ai/dsh@0.2.2-rc.5 @Args
+    & npx -y pnpm @AllowBuilds dlx @deepseek-ai/dsh@0.4.0-rc.1 @Args
   }
   if ($LASTEXITCODE -ne 0) { Die "官方 CLI 调用失败（exit $LASTEXITCODE）。网络问题可换镜像：`$env:NPM_CONFIG_REGISTRY='https://registry.npmjs.org' 后重跑" }
 }
@@ -53,9 +58,9 @@ function Invoke-Dsh([string[]]$Args) {
 # 不 Die 的变体：调用方按 LASTEXITCODE 自行处理。
 function Invoke-DshNoDie([string[]]$Args) {
   if (Get-Command pnpm -ErrorAction SilentlyContinue) {
-    & pnpm dlx @deepseek-ai/dsh@0.2.2-rc.5 @Args
+    & pnpm @AllowBuilds dlx @deepseek-ai/dsh@0.4.0-rc.1 @Args
   } else {
-    & npx -y pnpm dlx @deepseek-ai/dsh@0.2.2-rc.5 @Args
+    & npx -y pnpm @AllowBuilds dlx @deepseek-ai/dsh@0.4.0-rc.1 @Args
   }
 }
 
@@ -75,7 +80,7 @@ if ($LASTEXITCODE -ne 0) {
     Say "检测到未裁决的原生构建（pnpm ≥ 11.7），写入 allowBuilds 后重试"
     $lines = Get-Content $Ws | ForEach-Object {
       if ($_ -match "^(\s+)'@deepseek-ai/dsh-subprocess-local': set this to true or false") { "$($Matches[1])'@deepseek-ai/dsh-subprocess-local': true" }
-      elseif ($_ -match "^(\s+)'[^']+': set this to true or false") { $_ -replace "set this to true or false", "false" }
+      elseif ($_ -match "^(\s+[^:]+): set this to true or false") { "$($Matches[1]): false" }
       else { $_ }
     }
     Set-Content $Ws $lines
@@ -91,7 +96,7 @@ if ($LASTEXITCODE -ne 0) {
 if ($NoLaunch) {
   Write-Host ""
   Write-Host "安装完成。启动："
-  Write-Host "  pnpm dlx --registry $Registry @deepseek-ai/dsh@0.2.2-rc.5 --profile tui"
+  Write-Host "  pnpm --allow-build=@deepseek-ai/dsh-subprocess-local --allow-build=koffi --allow-build=node-pty --allow-build=protobufjs dlx @deepseek-ai/dsh@0.4.0-rc.1 --profile tui"
   Write-Host "（或 pnpm 全局安装后直接：dsh --profile tui）"
   exit 0
 }

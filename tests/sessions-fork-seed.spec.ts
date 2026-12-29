@@ -32,11 +32,10 @@ describe('forkAgentSpec', () => {
     } as unknown as Session
     const spec = forkAgentSpec(parent, '/ws')
     expect(spec.seed).toHaveLength(2)
-    // rc.1 wire：seedLength 变为 meta.isSeeded 标记 + 顶层 inheritedEventCount
+    // 0.4.0 wire：meta 只带 cwd + parentSession；isSeeded 由 readonlyView().fork / sessionData 侧打标
     expect(spec.meta).toEqual({
       cwd: '/ws',
       parentSession: 'session-parent',
-      isSeeded: true,
     })
     expect(spec.inheritedEventCount).toBe(2)
   })

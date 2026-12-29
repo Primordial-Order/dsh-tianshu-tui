@@ -44,11 +44,17 @@ import Tools from '@deepseek-ai/dsh-tools'
 import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-registry-native'
 import AgentDefaultModel from '@deepseek-ai/dsh-agent-default-model'
 import Goal from '@deepseek-ai/dsh-goal'
+import JobsLocal from '@deepseek-ai/dsh-jobs-local'
 import Subagent, { SubagentRunId } from '@deepseek-ai/dsh-subagent'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import { WorkflowRunId } from '@deepseek-ai/dsh-workflow'
 import { scopeTarget } from '@deepseek-ai/dsh-scope'
 import * as Tui from '../src/index.js'
+
+function emitWorkflowStart(ctx: Context, id: string): void {
+  ;(ctx as unknown as {
+    emit: (event: string, info: { id: string; meta: { name: string; description: string } }) => void
+  }).emit('workflow/start', { id, meta: { name: 'wf', description: 'wf' } })
+}
 
 interface FakeStdout {
   stream: WriteStream
@@ -193,6 +199,8 @@ async function boot(opts?: { withGoalSubagent?: boolean }): Promise<Booted> {
     ...(withGoalSubagent ? [
       '- id: goal',
       "  name: '@deepseek-ai/dsh-goal'",
+      '- id: jobs',
+      "  name: '@deepseek-ai/dsh-jobs-local'",
       '- id: subagent',
       "  name: '@deepseek-ai/dsh-subagent'",
     ] : []),
@@ -229,6 +237,7 @@ async function boot(opts?: { withGoalSubagent?: boolean }): Promise<Booted> {
     ['@deepseek-ai/dsh-tool-registry-native', NativeToolExecutor],
     ['@deepseek-ai/dsh-agent-default-model', AgentDefaultModel],
     ['@deepseek-ai/dsh-goal', Goal],
+    ['@deepseek-ai/dsh-jobs-local', JobsLocal],
     ['@deepseek-ai/dsh-subagent', Subagent],
     ['@deepseek-ai/dsh-agent-loop', AgentLoop],
     ['@huiliyi37/dsh-tianshu-tui', wrappedTui],
@@ -298,7 +307,7 @@ describe('tui real Loader composition through cordis.yml', () => {
     // 仅进状态缓存），供 dispose 后对照同一事件不再有任何监听器消费。
     const beforeLive = stdout.writes()
     stdin.stream.emit('data', 'a')
-    ctx.emit('workflow/start', { id: WorkflowRunId('wf-live'), meta: { name: 'wf', description: 'wf' } })
+    emitWorkflowStart(ctx, 'wf-live')
     await vi.waitFor(() => {
       expect(stdout.writes()).toBeGreaterThan(beforeLive)
     }, { timeout: 5_000 })
@@ -317,7 +326,7 @@ describe('tui real Loader composition through cordis.yml', () => {
     // 宽松派发签名（SubagentRunInfo 字面量保证形状正确）。
     const afterDispose = stdout.writes()
     stdin.stream.emit('data', 'b')
-    ctx.emit('workflow/start', { id: WorkflowRunId('wf-after'), meta: { name: 'wf', description: 'wf' } })
+    emitWorkflowStart(ctx, 'wf-after')
     // 直接按 Scoped 重载派发（scopeTarget 返回 phantom Scoped，结构兼容）。
     // @ts-expect-error -- 重载 2 的 thisArg 为 NoInfer<ThisType<...>>，Scoped 泛型不匹配
     ctx.emit(scopeTarget(ctx, undefined), 'subagent/start', {
@@ -398,5 +407,38 @@ describe('tui real Loader composition through cordis.yml', () => {
     // 提问 reject ASK_CANCELLED（provider 契约）；审批 fail-closed 结算 cancelled。
     await questionSettled
     await approvalSettled
+  }, 30_000)
+
+  it('0.4.0 真实 dsh-jobs-local 组合：tui 挂载 attachController 后允许 owner job 启动并经 /tasks kill 终止', async () => {
+    const { ctx, stdout } = await boot()
+    await vi.waitFor(() => {
+      expect(stdout.text()).toContain('📁')
+    }, { timeout: 10_000 })
+
+    const sessionId = ctx.sessions.list()[0]!.id
+    let settleJob!: (outcome: { status: 'completed' | 'killed' | 'failed'; detail?: string }) => void
+    const done = new Promise<{ status: 'completed' | 'killed' | 'failed'; detail?: string }>((resolve) => {
+      settleJob = resolve
+    })
+    // JobRegistry.start 强约束：owner 会话无已挂载 controller 时直接拒绝启动。
+    // 此处直接调用真实 ctx.jobs.start 证明 TUI 已完成 attachController('tui')。
+    const jobId = ctx.jobs.start({
+      kind: 'bash',
+      label: '真实后台任务',
+      owner: sessionId,
+      run: () => ({
+        cancel: () => { settleJob({ status: 'killed', detail: 'killed by tui' }) },
+        done,
+      }),
+    })
+
+    const registry = ctx.get('tui.commands') as {
+      list(): { name: string; run(args: unknown): void | Promise<void> }[]
+    }
+    const tasksCmd = registry.list().find(c => c.name === 'tasks')!
+    const echoes: string[] = []
+    await tasksCmd.run({ text: `kill ${jobId}`, ctx, sessionId, echo: (s: string) => { echoes.push(s) }, rerender: () => {} })
+    expect(echoes.join('\n')).toContain(`已请求终止任务: ${jobId}`)
+    await expect(done).resolves.toMatchObject({ status: 'killed' })
   }, 30_000)
 })

@@ -38,10 +38,10 @@
 |---|---|
 | Node.js | `>=24.9.0` |
 | 包管理器 | 装插件用 [`pnpm`](https://pnpm.io/installation)（宿主 profile 解析依赖，可由 `corepack enable` 启用）；**仓库开发与 CI 用 `npm`，`package-lock.json` 是唯一锁** |
-| DeepSeek Harness | `@deepseek-ai/dsh@0.2.2-rc.5`（npm `latest` 指向该版本；`next` 已指向不兼容的 `0.3.0-rc.1`） |
+| DeepSeek Harness | `@deepseek-ai/dsh@0.4.0-rc.1`（当前 npm `latest` 与 `next` 通道版本） |
 | 本插件 | `@huiliyi37/dsh-tianshu-tui@1.0.0-rc.10` |
 
-> 宿主 npm `next` 通道现已指向 `0.3.0-rc.1`，落在本包 `engines.dsh` 声明范围（`>=0.2.2-rc.3 <0.3.0-0`）之外，宿主会直接拒绝安装，不会把未验证的组合跑起来。安装命令因此钉 `0.2.2-rc.5`（本版实测验证的版本），不跟随会漂移的 tag；同一 `0.2.2` 补丁线内再发 rc 不需要本包跟版。
+> 本包 `engines.dsh` 声明兼容范围 `>=0.4.0-rc.1 <0.5.0-0`（整条 `0.4.0` 补丁线）；安装命令显式钉死本版实测验证的 `0.4.0-rc.1`，不跟随会跨线漂移的 tag，宿主不会把未验证的组合跑起来；同一 `0.4.0` 补丁线内再发 rc 不需要本包跟版。
 
 ### 一键安装（推荐）
 
@@ -63,10 +63,10 @@ powershell -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.c
 
 ```sh
 # 1. 将插件装入独立的 tui profile
-pnpm dlx @deepseek-ai/dsh@0.2.2-rc.5 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
+pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
 
 # 2. 启动
-pnpm dlx @deepseek-ai/dsh@0.2.2-rc.5 --profile tui
+pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 --profile tui
 ```
 
 首次启动后按引导配置 API Key，或输入 `/key`。看到 **dsh-tianshu-tui** 欢迎页即安装成功；按 `Ctrl+Q` 或输入 `/exit` 退出。
@@ -122,7 +122,7 @@ pnpm dlx @deepseek-ai/dsh@0.2.2-rc.5 --profile tui
 从 npm 安装的插件会在启动时检查更新；也可以在 TUI 中输入 `/update` 手动检查。设置 `DSH_TUI_SKIP_UPDATE=1` 可关闭启动检查。
 
 ```sh
-pnpm dlx @deepseek-ai/dsh@0.2.2-rc.5 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
+pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
 ```
 
 当前版本：**[`1.0.0-rc.10`](https://github.com/huiliyi37/dsh-tianshu-tui/releases/tag/v1.0.0-rc.10)**，适配宿主 `0.2.2-rc.5`。本版优化流式首字延迟：首个文本 delta 同步穿透渲染，首字可见延迟从「最多等一个 120ms ticker」降到 ≤16ms 帧合并（每步只触发一次，稳态帧率不变）；ticker 去掉每帧重复的活动项 fold；补齐 `--debug-perf` 的 delta / flush 采样点。

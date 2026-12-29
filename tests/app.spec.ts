@@ -2431,7 +2431,7 @@ describe('TuiApp Phase 6.1 slash 命令系统', () => {
     const fallback = ctx.reflect.get.getMockImplementation() as ((name: string) => unknown) | undefined
     ctx.reflect.get.mockImplementation((name: string) => {
       if (name === 'settings') return { describe: vi.fn(() => [{ ns: 'model', value: 'deepseek' }]) }
-      if (name === 'permission') return { names: ['run_shell'], current: vi.fn(() => 'ask') }
+      if (name === 'permissionPresets') return { names: ['run_shell'], defaultPreset: 'ask', current: vi.fn(() => 'ask') }
       if (name === 'credentials') return { describe: vi.fn(async () => ({ configured: true, source: 'file', writable: false })) }
       if (name === 'skills') return { list: vi.fn(async () => [{ name: 'code-review', description: '代码审查', provider: 'mock', source: 'builtin', invocation: 'manual' }]) }
       return fallback ? fallback(name) : undefined
@@ -4162,13 +4162,10 @@ describe('TuiApp forkSession（A3 会话分叉）', () => {
     expect(ctx.sessions.fork).not.toHaveBeenCalled()
     expect(ctx.agents.resume).not.toHaveBeenCalled()
     expect(ctx.agents.create).toHaveBeenLastCalledWith(expect.objectContaining({
-      seed: [],
       meta: expect.objectContaining({
         parentSession: parentId,
         cwd: process.cwd(),
-        isSeeded: false,
       }),
-      inheritedEventCount: 0,
     }))
     expect(id).not.toBe(parentId)
     expect(String(id)).toMatch(/^session-/)
@@ -4196,7 +4193,6 @@ describe('TuiApp forkSession（A3 会话分叉）', () => {
     expect(ctx.agents.resume).not.toHaveBeenCalled()
     expect(ctx.agents.create).toHaveBeenLastCalledWith(expect.objectContaining({
       sessionId: id,
-      seed: [],
       meta: expect.objectContaining({ parentSession: parentId }),
     }))
     await app.dispose()
@@ -4549,7 +4545,7 @@ describe('TuiApp /config /skills /density 面板命令', () => {
     const ctx = makeCtx()
     ctx.reflect.get.mockImplementation((name: string) => {
       if (name === 'settings') return { describe: vi.fn(() => [{ ns: 'model', value: 'deepseek' }]) }
-      if (name === 'permission') return { names: ['run_shell'], current: vi.fn(() => 'ask') }
+      if (name === 'permissionPresets') return { names: ['run_shell'], defaultPreset: 'ask', current: vi.fn(() => 'ask') }
       return undefined
     })
     const agent = makeAgent('cfg-2')
@@ -5842,6 +5838,58 @@ describe('TuiApp subagent / workflow / tasks 服务接线', () => {
     // dispose 释放——顺序断言区分两个释放点（修复前两者均不释放，此断言红）。
     expect(released).toEqual(['taskDone:released', 'taskSurface:released'])
   })
+
+  it('0.4.0 jobs (JobRegistry) 服务接线：list(sessionId) + events.subscribe + attachController', async () => {
+    const ctx = makeCtx()
+    type JobTestEvent = {
+      type: string
+      job?: { id: string; kind: string; label: string; status: string; startedAt: number }
+      awaited?: boolean
+    }
+    const holder: { listener: ((ev: JobTestEvent) => void) | null } = { listener: null }
+    const released: string[] = []
+    const list = vi.fn(() => [
+      { id: 'bash-1', kind: 'bash', label: '后台构建', status: 'running', startedAt: 0 },
+    ])
+    ctx.reflect.get.mockImplementation((name: string) => {
+      if (name === 'jobs') return {
+        list,
+        events: {
+          subscribe: vi.fn((_filter: unknown, cb: (ev: JobTestEvent) => void) => {
+            holder.listener = cb
+            return () => { released.push('jobs.events:released') }
+          }),
+        },
+        attachController: vi.fn(() => () => { released.push('jobs.controller:released') }),
+      }
+      return undefined
+    })
+    const agent = makeAgent('jobs-svc')
+    ctx.agents.create.mockResolvedValue(makeHandle(agent))
+    ctx.sessions.get.mockReturnValue(agent.session)
+    const stdin = makeStdin()
+    const stdout = makeStdout()
+    const app = new TuiApp({ ctx, stdout, stdin })
+    await app.attach()
+
+    expect(list).toHaveBeenCalledWith(app.sessionId)
+    for (const ch of '/tasks') stdin.emit('data', ch)
+    stdin.emit('data', '\r')
+    await new Promise(resolve => setImmediate(resolve))
+    expect(stdout.write.mock.calls.map(c => `${c[0]}`).join('')).toContain('⠋ 后台构建')
+
+    stdout.write.mockClear()
+    holder.listener?.({
+      type: 'settled',
+      awaited: false,
+      job: { id: 'bash-1', kind: 'bash', label: '后台构建', status: 'completed', startedAt: 0 },
+    })
+    await new Promise(resolve => setImmediate(resolve))
+    expect(stdout.write.mock.calls.map(c => `${c[0]}`).join('')).toContain('✓ 任务完成: 后台构建')
+
+    await app.dispose()
+    expect(released).toEqual(['jobs.events:released', 'jobs.controller:released'])
+  })
 })
 
 describe('TuiApp handleKey 边界', () => {
@@ -6218,7 +6266,7 @@ describe('TuiApp /config 服务组合分支', () => {
 
   it('仅 permission 服务存在 → 权限视图渲染', async () => {
     const { app, written } = await bootWithReflect((name: string) => {
-      if (name === 'permission') return { names: ['run_shell'], current: vi.fn(() => 'ask') }
+      if (name === 'permissionPresets') return { names: ['run_shell'], defaultPreset: 'ask', current: vi.fn(() => 'ask') }
       return undefined
     })
     expect(written).toContain('run_shell')

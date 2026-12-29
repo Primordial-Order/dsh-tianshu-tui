@@ -42,6 +42,7 @@ proc wait_tui {} {
     eof { fail "CLI 提前退出（先跑 node scripts/dev.mjs 排查装配）" }
   }
   expect {
+    -re {启动默认预设未生效|disabling profile plugin} { fail "启动出现预设激活或兼容门失败告警" }
     -re {❯} {}
     timeout { fail "等待输入轨就绪超时" }
     eof { fail "CLI 提前退出（输入轨出现前）" }

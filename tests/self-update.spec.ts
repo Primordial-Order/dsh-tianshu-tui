@@ -107,6 +107,28 @@ describe('planSelfUpdate', () => {
       latest: '0.1.0-rc.7',
     })).toEqual({ action: 'skip', reason: 'not-npm' })
   })
+
+  it('远端 engines.dsh 与当前宿主不兼容时跳过自更新（防止跨线升级自锁）', () => {
+    expect(planSelfUpdate({
+      env: {},
+      currentVersion: '1.0.0-rc.10',
+      profileDir: '/tmp/profile',
+      installSpec: '1.0.0-rc.10',
+      latest: '1.0.0-rc.11',
+      hostVersion: '0.2.2-rc.5',
+      latestEnginesDsh: '>=0.4.0-rc.1 <0.5.0-0',
+    })).toEqual({ action: 'skip', reason: 'incompatible-host' })
+
+    expect(planSelfUpdate({
+      env: {},
+      currentVersion: '1.0.0-rc.10',
+      profileDir: '/tmp/profile',
+      installSpec: '1.0.0-rc.10',
+      latest: '1.0.0-rc.11',
+      hostVersion: '0.4.0-rc.1',
+      latestEnginesDsh: '>=0.4.0-rc.1 <0.5.0-0',
+    })).toEqual({ action: 'update', latest: '1.0.0-rc.11' })
+  })
 })
 
 describe('runSelfUpdate', () => {

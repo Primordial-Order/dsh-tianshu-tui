@@ -312,3 +312,68 @@ export function readExternalRuns(
     return []
   }
 }
+
+export interface TaskSnapshotWire {
+  readonly id: string
+  readonly kind: string
+  readonly label: string
+  readonly status: 'running' | 'stopping' | 'completed' | 'killed' | 'failed'
+  readonly detail?: string
+  readonly startedAt: number
+}
+
+interface JobsEventWire {
+  readonly type: 'registered' | 'progress' | 'stopping' | 'detached' | 'removed' | 'settled' | 'output'
+  readonly job?: TaskSnapshotWire
+  readonly awaited?: boolean
+}
+
+interface JobsOrTasksService {
+  list(caller?: string): TaskSnapshotWire[]
+  events?: {
+    subscribe(
+      filter: { readonly owner: string } | { readonly owners: 'all' | 'scope' },
+      listener: (event: JobsEventWire) => void,
+    ): () => void
+  }
+  attachController?(name: string): () => void
+  onTaskDone?(listener: (snapshot: TaskSnapshotWire) => void): () => void
+  attachSurface?(name: string): () => void
+}
+
+/** 绑定 0.4.0 jobs (JobRegistry) 或旧 tasks 测试桩，返回初始快照与两路 disposer。 */
+export function bindJobsOrTasksSurface(input: {
+  reflect: { get(name: string, required?: boolean): unknown }
+  sessionId: string
+  onUpdate: (snapshots: TaskSnapshotWire[]) => void
+  onSettledNotice: (label: string, snapshots: TaskSnapshotWire[]) => void
+}): {
+  snapshots: TaskSnapshotWire[]
+  doneDisposer: (() => void) | null
+  surfaceDisposer: (() => void) | null
+} {
+  const jobsSvc = input.reflect.get('jobs', false) as JobsOrTasksService | undefined
+  const svc = jobsSvc ?? (input.reflect.get('tasks', false) as JobsOrTasksService | undefined)
+  if (svc === undefined) return { snapshots: [], doneDisposer: null, surfaceDisposer: null }
+  const readList = (): TaskSnapshotWire[] => (jobsSvc !== undefined ? svc.list(input.sessionId) : svc.list())
+  const snapshots = readList()
+  let doneDisposer: (() => void) | null = null
+  if (svc.events !== undefined) {
+    doneDisposer = svc.events.subscribe({ owner: input.sessionId }, (ev) => {
+      const next = readList()
+      if (ev.type === 'settled' && ev.awaited !== true && ev.job !== undefined) {
+        input.onSettledNotice(ev.job.label, next)
+      } else if (ev.type !== 'output') {
+        input.onUpdate(next)
+      }
+    })
+  } else if (svc.onTaskDone !== undefined) {
+    doneDisposer = svc.onTaskDone((s) => { input.onSettledNotice(s.label, readList()) })
+  }
+  const surfaceDisposer = typeof svc.attachController === 'function'
+    ? svc.attachController('tui')
+    : typeof svc.attachSurface === 'function'
+      ? svc.attachSurface('tui')
+      : null
+  return { snapshots, doneDisposer, surfaceDisposer }
+}

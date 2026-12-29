@@ -197,7 +197,13 @@ export function apply(ctx: Context, config: TuiRunnerConfig = {}): void {
     // 启动自更新：对照 npm latest，写入 profile。已加载模块不热替换，提示重启。
     // CI/VITEST/非 npm 安装会 noop，不挡 attach。
     const autoRestartOnUpdate = config.autoRestartOnUpdate !== false
-    void runSelfUpdate({ startDir: fileURLToPath(new URL('.', import.meta.url)) }).then(async (result) => {
+    const hostVersion = (
+      runtimeCtx.reflect.get('profileContext', false) as { runtimeVersion?: unknown } | undefined
+    )?.runtimeVersion
+    void runSelfUpdate({
+      startDir: fileURLToPath(new URL('.', import.meta.url)),
+      ...(typeof hostVersion === 'string' ? { hostVersion } : {}),
+    }).then(async (result) => {
       if (result.kind === 'updated') {
         await attachPromise
         if (attachFailed) return

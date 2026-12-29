@@ -133,3 +133,24 @@ export declare function formatWorkflowSummary(view: WorkflowRunView, theme: Rive
 export declare function readExternalRuns(facet: {
     activeExternalRuns?: () => ExternalRunEntry[];
 } | undefined): ExternalRunEntry[];
+export interface TaskSnapshotWire {
+    readonly id: string;
+    readonly kind: string;
+    readonly label: string;
+    readonly status: 'running' | 'stopping' | 'completed' | 'killed' | 'failed';
+    readonly detail?: string;
+    readonly startedAt: number;
+}
+/** 绑定 0.4.0 jobs (JobRegistry) 或旧 tasks 测试桩，返回初始快照与两路 disposer。 */
+export declare function bindJobsOrTasksSurface(input: {
+    reflect: {
+        get(name: string, required?: boolean): unknown;
+    };
+    sessionId: string;
+    onUpdate: (snapshots: TaskSnapshotWire[]) => void;
+    onSettledNotice: (label: string, snapshots: TaskSnapshotWire[]) => void;
+}): {
+    snapshots: TaskSnapshotWire[];
+    doneDisposer: (() => void) | null;
+    surfaceDisposer: (() => void) | null;
+};

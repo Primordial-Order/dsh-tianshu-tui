@@ -42,8 +42,8 @@ TUI 是**纯展示层**:
 | `goals` | `/goal` | ⚠ 警告 |
 | `subagents` | `/subagents` 委派树、subagent 运行行 | ⚠ 警告 |
 | `memory` | `/remember` `/memory` | ⚠ 警告 |
-| `compact` | `/compact` | 优先当前 agent isolate,host 回退;都无则 ⚠ |
-| `tasks` | `/tasks` 窗格 | ⚠ 警告 |
+| `compaction` | `/compact` | 优先当前 agent isolate（`compactNow`），host 回退；都无则 ⚠ |
+| `jobs` | `/tasks` 窗格与后台任务通知 | ⚠ 警告 |
 | `skills` | `/skills` 面板 | ⚠ 警告(注册表仍在 host,按 scope 分层) |
 | `sessionProjections` | `/status` 面板(goal/todos/plan) | ⚠ 警告(会话汇总段仍可用) |
 | `workflowEngine` | `/workflow` 面板 | 优先当前 agent isolate,host 回退;都无则 ⚠ |
@@ -53,7 +53,7 @@ TUI 是**纯展示层**:
 | `userQuestions` | 结构化提问面板 | 降级 |
 | `tools` | 工具卡 presenter 桥 | 软降级 |
 | `sessionPersistence` | 会话恢复列表 | 降级 |
-| `settings` / `permission` / `credentials` | `/config` 面板；`/key` profile/key 保存 | 对应段不渲染；pi-ai 编辑回退 key-only，新建不可用 |
+| `settings` / `permissionPresets` / `credentials` | `/config` 面板；`/key` profile/key 保存 | 对应段不渲染；pi-ai 编辑回退 key-only，新建不可用 |
 | `lsp` | LSP 诊断徽标 | 走自研 `src/lsp/`（JSON-RPC client + 6 语言 server registry）；�宿服务缺失是常态 |
 | `appExit` / `cmdlineArgs` | 退出 / --help | 降级 |
 | `commands` | slash 注册表(tui.commands 服务) | /help 警告 |
@@ -107,13 +107,13 @@ agent 面行（由 shipped 预设再挂）。插件名 `tui-runner` 固定。
 
 ## 契约版本线
 
-- **宿主兼容门用 `engines.dsh` 声明范围**：`>=0.2.2-rc.3 <0.3.0-0`（整条 0.2.2 补丁线）。
+- **宿主兼容门用 `engines.dsh` 声明范围**：`>=0.4.0-rc.1 <0.5.0-0`（整条 0.4.0 补丁线）。
   宿主 `dsh-app-boot` 的判定规则是「有 `engines.dsh` 就只看它、peerDependencies 被整体忽略」，
   所以范围写在这里，一次覆盖同线内的 rc 迭代——不再因为宿主升一个 rc 就让所有用户装不上
   （issue #63）。
 - **peerDependencies 同步放宽**到同一范围，避免 profile 安装期 pnpm 的 peer 冲突。
-  `@deepseek-ai/cordis` 仍钉 `~4.1.0`（它不在宿主 dsh 兼容判定范围内）。
-- **devDependencies / dependencies 精确钉当前实测宿主**（当前 `0.2.2-rc.5`）：开发与随包
+  `@deepseek-ai/cordis` 钉 `~4.3.0`（它不在宿主 dsh 兼容判定范围内）。
+- **devDependencies / dependencies 精确钉当前实测宿主**（当前 `0.4.0-rc.1`）：开发与随包
   运行时装的就是实测算过的那一版；范围只表达兼容性,不表达实测点。
 - README 里的官方 CLI 版本（npm `next` 通道）是宿主版本,不是本包版本
 - 宿主**跨补丁线**漂移（如 0.3.x）时:先改 `engines.dsh`/peer 范围、升 dev 钉线、跑 typecheck

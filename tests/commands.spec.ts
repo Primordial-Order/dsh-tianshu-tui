@@ -23,7 +23,7 @@ import {
 import { getActiveThemeName, setTheme } from '../src/theme.js'
 
 /** 最小 ctx 替身：/session list 需要的 sessions.list + get('sessionPersistence')。 */
-function makeCtx(overrides: Partial<Record<'sessions' | 'agents' | 'compact' | 'agentDefaultModel' | 'goals' | 'tasks' | 'agentPresets' | 'llm', unknown>> = {}): Context {
+function makeCtx(overrides: Partial<Record<'sessions' | 'agents' | 'compact' | 'compaction' | 'agentDefaultModel' | 'goals' | 'tasks' | 'jobs' | 'agentPresets' | 'llm', unknown>> = {}): Context {
   const ctx = {
     sessions: {
       list: vi.fn(() => []),
@@ -507,7 +507,7 @@ describe('内置命令 — /compact', () => {
     expect(echo).toHaveBeenCalledWith(expect.stringContaining('无需压缩'))
   })
 
-  it('compact 只在 agent isolate 时走 serviceFor，不再误报不可用', async () => {
+  it('compact只在 agent isolate 时走 serviceFor，不再误报不可用', async () => {
     const { cmd } = commandByName('compact')
     const sid = 'session-compact-iso' as SessionId
     const compactIfNeeded = vi.fn(async () => null)
@@ -522,6 +522,22 @@ describe('内置命令 — /compact', () => {
     await cmd.run(args)
     expect(compactIfNeeded).toHaveBeenCalledTimes(1)
     expect(echo).toHaveBeenCalledWith(expect.stringContaining('无需压缩'))
+  })
+
+  it('0.4.0 compaction 服务名与 compactNow(agent, signal) 优先命中', async () => {
+    const { cmd } = commandByName('compact')
+    const sid = 'session-compaction-04' as SessionId
+    const compactNow = vi.fn(async () => ({ summarySeq: 1 }))
+    const agent = { session: { id: sid }, options: { provider: 'p', model: 'm' }, runMaintenance: vi.fn() }
+    const ctx = makeCtx({
+      sessions: { list: vi.fn(() => []), get: vi.fn(() => ({ id: sid })) },
+      agents: { get: vi.fn(() => agent) },
+      agentPresets: { serviceFor: (_a: unknown, name: string) => name === 'compaction' ? { compactNow } : undefined },
+    })
+    const { args, echo } = makeArgs({ text: '', ctx, sessionId: sid })
+    await cmd.run(args)
+    expect(compactNow).toHaveBeenCalledWith(agent, expect.any(AbortSignal))
+    expect(echo).toHaveBeenCalledWith('压缩完成')
   })
 })
 
@@ -1190,6 +1206,17 @@ describe('内置命令 — /goal', () => {
     expect(echo).toHaveBeenCalledWith(expect.stringContaining('写周报'))
   })
 
+  it('kill <id> 优先走 0.4.0 ctx.jobs.kill(id, sessionId) 并回显', async () => {
+    const { cmd } = commandByName('tasks')
+    const kill = vi.fn(() => 'requested')
+    const sid = 'session-j-1' as SessionId
+    const ctx = makeCtx({ jobs: { kill, list: vi.fn() } })
+    const { args, echo } = makeArgs({ text: 'kill bash-7', ctx, sessionId: sid })
+    await cmd.run(args)
+    expect(kill).toHaveBeenCalledWith('bash-7', sid)
+    expect(echo).toHaveBeenCalledWith(expect.stringContaining('bash-7'))
+  })
+
   it('未知子动词回显用法', async () => {
     const { cmd } = commandByName('goal')
     const ctx = goalCtx({ get: vi.fn() })
@@ -1264,6 +1291,17 @@ describe('内置命令 — /tasks（T2.3 后台任务区 + task kill）', () => 
     const { args, echo } = makeArgs({ text: 'kill bash-3', sessionId: 'session-t-1' as SessionId })
     await cmd.run(args)
     expect(echo).toHaveBeenCalledWith(expect.stringContaining('不可用'))
+  })
+
+  it('kill <id> 优先走 0.4.0 ctx.jobs.kill(id, sessionId) 并回显', async () => {
+    const { cmd } = commandByName('tasks')
+    const kill = vi.fn(() => 'requested')
+    const sid = 'session-j-1' as SessionId
+    const ctx = makeCtx({ jobs: { kill, list: vi.fn() } })
+    const { args, echo } = makeArgs({ text: 'kill bash-7', ctx, sessionId: sid })
+    await cmd.run(args)
+    expect(kill).toHaveBeenCalledWith('bash-7', sid)
+    expect(echo).toHaveBeenCalledWith(expect.stringContaining('bash-7'))
   })
 
   it('未知子动词回显用法', async () => {

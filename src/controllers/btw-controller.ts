@@ -25,9 +25,10 @@
 
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
-import { SessionId, SessionLogOffset, type SessionEvent } from '@deepseek-ai/dsh-session'
+import { SessionId, type SessionEvent } from '@deepseek-ai/dsh-session'
 import { joinAssistantStreamText } from '@deepseek-ai/dsh-llm'
 import type { AgentHandle } from '@deepseek-ai/dsh-agent'
+import { startForkedOrEmptyAgent } from '../adapter/fork-agent.js'
 import { controlsFromHandle } from '../adapter/send.js'
 import { joinPreset, presetJoinFacet } from '../adapter/preset-join.js'
 import { resumeModelSelection } from './session-manager.js'
@@ -134,17 +135,17 @@ export class BtwController {
       session.requestHeader()?.config,
       () => this.ctx.agentDefaultModel.currentSelection(),
     )
-    // 与 SessionStore.fork 同构：继承父会话 cwd（无则回退启动目录），并记下血缘。
-    // 缺 cwd 的 btw 会话同样会掉进 `_no-cwd/`，Web 列表不可见（issue #5）。
-    const handle = await this.ctx.agents.create({
-      sessionId: btwId,
+    // 0.4.0：空日志走 agents.create，非空日志走 readonlyView().fork + agents.createFromData；
+    // 继承父会话 cwd（无则回退启动目录）并记下血缘，避免掉进 `_no-cwd/`（issue #5）。
+    const handle = await startForkedOrEmptyAgent({
+      ctx: this.ctx,
+      parent: session,
+      childId: btwId,
       seed,
       meta: {
         cwd: session.header.cwd ?? process.cwd(),
         parentSession: activeId,
-        isSeeded: seed.length > 0,
       },
-      inheritedEventCount: SessionLogOffset(seed.length),
       agentOptions: { ...selection },
       setup: async (agentCtx, agent) => {
         // completedTurnSeed 截去最后 turn/end 后的 pending 选择；显式记录父当前选择，

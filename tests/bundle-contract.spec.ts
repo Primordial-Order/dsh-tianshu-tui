@@ -4,7 +4,7 @@
  * （https://github.com/huiliyi37/dsh-tianshu-tui/issues/1）。
  */
 import { execFileSync } from 'node:child_process'
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -14,13 +14,13 @@ const UNPUBLISHED_ROOT = '@deepseek-ai/dsh-root'
 const BUNDLES = ['lib/index.js', 'lib/invariant.js'] as const
 /**
  * 宿主补丁线范围：engines.dsh 与 peer 共用（issue #63）。
- * 上界必须写成 `<0.4.0-0`——宿主判定用 `includePrerelease: true`，写 `<0.4.0`
- * 会把 0.4.0 线的预发布版也放行（semver 里预发布版小于其正式版）。
- * 下界写 `>=0.3.0-rc.1`：0.3.0 重构了 Session/装配面，0.2.x 不再兼容。
+ * 上界必须写成 `<0.5.0-0`——宿主判定用 `includePrerelease: true`，写 `<0.5.0`
+ * 会把 0.5.0 线的预发布版也放行（semver 里预发布版小于其正式版）。
+ * 下界写 `>=0.4.0-rc.1`：0.4.0 移除了 workflow 三件套并升级了 Cordis 4.3。
  */
-const HOST_RANGE = '>=0.3.0-rc.1 <0.4.0-0'
+const HOST_RANGE = '>=0.4.0-rc.1 <0.5.0-0'
 /** 本地开发/随包运行时的精确行；升宿主时跟这里一起改。 */
-const HOST_PIN = '0.3.0-rc.1'
+const HOST_PIN = '0.4.0-rc.1'
 
 function readRepo(rel: string): string {
   return readFileSync(join(ROOT, rel), 'utf8')
@@ -101,21 +101,23 @@ describe('published bundle contract', () => {
       }
     }
     expect(pkg.engines.node).toBe('>=24.9.0')
-    expect(pkg.peerDependencies['@deepseek-ai/cordis']).toBe('~4.2.0')
-    expect(pkg.devDependencies['@deepseek-ai/cordis']).toBe('~4.2.0')
-    expect(pkg.devDependencies['@deepseek-ai/cordis-plugin-include']).toBe('~1.2.0')
-    expect(pkg.devDependencies['@deepseek-ai/cordis-plugin-loader']).toBe('~1.2.0')
-    expect(pkg.devDependencies['@deepseek-ai/cordis-plugin-timer']).toBe('~1.3.0')
-    expect(pkg.devDependencies['@deepseek-ai/schemastery']).toBe('~3.20.0')
+    expect(pkg.peerDependencies['@deepseek-ai/cordis']).toBe('~4.3.0')
+    expect(pkg.devDependencies['@deepseek-ai/cordis']).toBe('~4.3.0')
+    expect(pkg.devDependencies['@deepseek-ai/cordis-plugin-include']).toBe('~1.3.0')
+    expect(pkg.devDependencies['@deepseek-ai/cordis-plugin-loader']).toBe('~1.3.0')
+    expect(pkg.devDependencies['@deepseek-ai/cordis-plugin-timer']).toBe('~1.4.0')
+    expect(pkg.devDependencies['@deepseek-ai/schemastery']).toBe('~3.21.0')
+    expect(pkg.peerDependencies['@deepseek-ai/dsh-workflow']).toBeUndefined()
+    expect(pkg.devDependencies['@deepseek-ai/dsh-workflow']).toBeUndefined()
     expect(pkg.dependencies['node-addon-require-builtin']).toBe('^0.1.9')
   })
 
   it('PTC executor 随包发布，native/group 仅用于测试组合', () => {
-    // 0.3.0：executor-ptc 已由 registry-ptc 取代（随包发布），
+    // 0.3.0+：executor-ptc 已由 registry-ptc 取代（随包发布），
     // executor-native 由 registry-native 取代（仅测试组合用）。
     expect(pkg.dependencies['@deepseek-ai/dsh-tool-registry-ptc']).toBe(HOST_PIN)
     expect(pkg.devDependencies['@deepseek-ai/dsh-tool-registry-native']).toBe(HOST_PIN)
-    expect(pkg.devDependencies['@deepseek-ai/cordis-plugin-group']).toBe('~1.2.0')
+    expect(pkg.devDependencies['@deepseek-ai/cordis-plugin-group']).toBe('~1.3.0')
   })
 
   it('invariant companion 保持无官方服务依赖的兼容 no-op', async () => {
@@ -169,7 +171,13 @@ describe('published bundle contract', () => {
     }
   })
 
-  for (const forbidden of ['list-agents', 'modelSelectionSettings', 'tool-presentation']) {
+  for (const forbidden of [
+    'list-agents',
+    'modelSelectionSettings',
+    'tool-presentation',
+    '@deepseek-ai/dsh-workflow-ptc',
+    '@deepseek-ai/dsh-tool-workflow',
+  ]) {
     it(`legacy preset entry is forbidden: ${forbidden}`, () => {
       expect(readRepo('cordis.patch.yml')).not.toContain(forbidden)
     })

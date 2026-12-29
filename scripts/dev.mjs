@@ -40,6 +40,8 @@ function npxCacheRoots() {
   return [join(homedir(), '.npm', '_npx')]
 }
 
+const EXPECTED_HOST_PREFIX = '0.4.'
+
 function rebuildVendor() {
   for (const root of npxCacheRoots()) {
     let entries
@@ -50,8 +52,15 @@ function rebuildVendor() {
     }
     for (const entry of entries) {
       const nm = join(root, entry, 'node_modules')
-      if (existsSync(join(nm, '@deepseek-ai', 'dsh', 'lib', 'bin.js'))) {
-        console.log(`缺少 vendor/dsh-runtime，从 npx 缓存重建：${nm}`)
+      const pkgPath = join(nm, '@deepseek-ai', 'dsh', 'package.json')
+      if (existsSync(join(nm, '@deepseek-ai', 'dsh', 'lib', 'bin.js')) && existsSync(pkgPath)) {
+        try {
+          const ver = JSON.parse(readFileSync(pkgPath, 'utf-8')).version ?? ''
+          if (!String(ver).startsWith(EXPECTED_HOST_PREFIX)) continue
+        } catch {
+          continue
+        }
+        console.log(`缺少 vendor/dsh-runtime，从匹配的 npx 缓存重建：${nm}`)
         // 目标必须是 node_modules 层级——平铺到 vendor/dsh-runtime 会让
         // bare-specifier 解析失败（LOCAL-DEV 踩坑 #1）
         cpSync(nm, join(ROOT, 'vendor', 'dsh-runtime', 'node_modules'), { recursive: true })
@@ -60,10 +69,8 @@ function rebuildVendor() {
     }
   }
   console.error([
-    '缺少 vendor/dsh-runtime（官方 CLI 依赖树），且 npx 缓存中未找到 @deepseek-ai/dsh。',
-    '先跑一次 npx 生成缓存：',
-    '  npx -y @deepseek-ai/dsh@0.2.2-rc.5 --version',
-    '再重新运行本脚本（自动从缓存拷贝，无需手工 cp）。',
+    `缺少 vendor/dsh-runtime（官方 CLI ${EXPECTED_HOST_PREFIX}x 依赖树），且 npx 缓存中未找到匹配版本的 @deepseek-ai/dsh。`,
+    '请按 docs/LOCAL-DEV.md 用 pnpm（nodeLinker: hoisted + allowBuilds）构建平铺 vendor/dsh-runtime/node_modules。',
   ].join('\n'))
   process.exit(1)
 }
@@ -95,8 +102,8 @@ if (!process.env.DEEPSEEK_API_KEY) {
 }
 
 if (!existsSync(join(PROFILE_DIR, 'package.json'))) {
-  console.log('首次运行：装配 profile tui（dsh-base + 本插件 link: 本仓库）...')
-  const add = run([CLI, 'plugin', '--profile', 'tui', 'add', '@deepseek-ai/dsh-base@0.2.2-rc.3', `link:${ROOT}`])
+  console.log('首次运行：装配 profile tui（dsh-base 来自 CLI 锚点 + 本插件 link: 本仓库）...')
+  const add = run([CLI, 'plugin', '--profile', 'tui', 'add', `link:${ROOT}`])
   if (add.status !== 0) process.exit(add.status ?? 1)
 }
 

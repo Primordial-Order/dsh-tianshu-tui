@@ -4,13 +4,15 @@
  * 核心界面不使用彩色 emoji：它们由宿主字体决定颜色与字面，通常占两列，
  * 会让主题语义色失效。legacy 终端继续走纯 ASCII 降级。
  */
-/** 高频 UI chrome 的宽度稳定字形集（侧问标记与计划状态四态）。 */
+/** 高频 UI chrome 的宽度稳定字形集（侧问标记、计划状态四态、正文列表项）。 */
 export interface UiGlyphs {
     readonly sideQuestion: string;
     readonly planSubmitted: string;
     readonly planApproved: string;
     readonly planRejected: string;
     readonly planExecuted: string;
+    /** 正文无序列表项：菱形家族留给状态/事件，列表不复用同一字形。 */
+    readonly listItem: string;
 }
 /**
  * 当前终端应使用的字形集。

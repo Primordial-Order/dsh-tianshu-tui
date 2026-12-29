@@ -47,6 +47,42 @@ describe('loadConfigProjection', () => {
     expect(p.tui?.notifyOs).toBe(false)
   })
 
+  it('0.4.0 permissionPresets 服务名：有 session 调 current(session)，无 session 读 defaultPreset', async () => {
+    const fakeSession = { id: 'sess-1' }
+    const current = vi.fn((s: unknown) => (s === fakeSession ? 'workspace-write' : 'wrong'))
+    const withSession = await loadConfigProjection({
+      reflect: {
+        get: (name: string) => name === 'permissionPresets'
+          ? { names: ['read-only', 'workspace-write'], defaultPreset: 'read-only', current }
+          : undefined,
+      },
+      prefs: {},
+      session: fakeSession,
+    })
+    expect(current).toHaveBeenCalledWith(fakeSession)
+    expect(withSession.permission).toEqual({
+      options: [
+        { value: 'read-only', name: 'read-only' },
+        { value: 'workspace-write', name: 'workspace-write' },
+      ],
+      currentValue: 'workspace-write',
+    })
+
+    const withoutSession = await loadConfigProjection({
+      reflect: {
+        get: (name: string) => name === 'permissionPresets'
+          ? {
+              names: ['read-only', 'workspace-write'],
+              defaultPreset: 'read-only',
+              current: () => { throw new Error('must not call current without session') },
+            }
+          : undefined,
+      },
+      prefs: {},
+    })
+    expect(withoutSession.permission?.currentValue).toBe('read-only')
+  })
+
   it('credentials.describe 填凭据；中途 abort 保持空凭据', async () => {
     const describe = vi.fn(async () => ({ configured: true, source: 'env', writable: true }))
     const filled = await loadConfigProjection({

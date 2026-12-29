@@ -53,12 +53,7 @@ export declare function formatContextBar(ratio: number, ascii?: boolean): string
  * @returns 无色段文本列表，按固定顺序。
  */
 export declare function glanceStatusSegments(input: FormatGlanceBarInput): string[];
-/**
- * 指标段组装（纯函数）：指标类段——缓存% / 上下文%+占用条 / tokens / elapsed / cost / turn。
- * 行 2 指标行的数据源；与 glanceBarSegments 中对应段逐字一致。
- * @param input - metrics 输入；仅组装已提供的段（cost 有值即显示；turn 只在 density full 档）。
- * @returns 无色段文本列表，按固定顺序。
- */
+/** 指标段组装（行 2 指标行的数据源）。 */
 export declare function glanceMetricsSegments(input: FormatGlanceBarInput): string[];
 /**
  * 段组装（纯函数；返回 ANSI 段列表，外层按 ` · ` 拼接）。

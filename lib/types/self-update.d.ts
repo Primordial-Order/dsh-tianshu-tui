@@ -13,7 +13,7 @@ export declare const SKIP_UPDATE_ENV = "DSH_TUI_SKIP_UPDATE";
 export declare const UPDATE_CACHE_TTL_MS: number;
 /** 缓存落在本包 home（与自定义主题根 ~/.dsh-tui 同处，不污染 profile 目录）。 */
 export declare function defaultUpdateCachePath(): string;
-export type SkipReason = 'env' | 'ci' | 'not-npm' | 'same' | 'no-profile' | 'no-latest';
+export type SkipReason = 'env' | 'ci' | 'not-npm' | 'same' | 'no-profile' | 'no-latest' | 'incompatible-host';
 export type UpdatePlan = {
     action: 'skip';
     reason: SkipReason;
@@ -37,6 +37,10 @@ export interface RunSelfUpdateOptions {
     installSpec?: string;
     startDir?: string;
     fetchLatest?: () => Promise<string | null>;
+    /** 当前运行宿主 dsh 版本（用于校验远端 latest 的 engines.dsh，防止跨线自更新自锁）。 */
+    hostVersion?: string;
+    /** 远端 latest 的 engines.dsh（测试注入；真实网络路径从 registry manifest 自动读取）。 */
+    latestEnginesDsh?: string;
     install?: (latest: string, profileDir: string) => Promise<void>;
     /** 更新检查缓存路径（缺省 ~/.dsh-tui/update-cache.json）；仅真实网络路径使用。 */
     cachePath?: string;
@@ -61,6 +65,8 @@ export declare function planSelfUpdate(input: {
     profileDir: string | undefined;
     installSpec: string | undefined;
     latest: string | null;
+    hostVersion?: string;
+    latestEnginesDsh?: string;
 }): UpdatePlan;
 /** registry 基址链：官方源 → 国内镜像（npmmirror，完整 npm REST 镜像）。
  *  #43：registry.npmjs.org 直连不通的网络下，单源 3s 超时让启动检查恒失败。 */
@@ -76,6 +82,11 @@ export interface FetchLatestOptions {
     /** fetch 实现；缺省全局 fetch。 */
     fetchImpl?: typeof fetch;
 }
+export interface LatestRegistryMeta {
+    version: string;
+    enginesDsh?: string;
+}
+export declare function fetchNpmLatestMeta(packageName?: string, timeoutMs?: number, opts?: FetchLatestOptions): Promise<LatestRegistryMeta | null>;
 /**
  * 逐源查 latest：任一源拿到版本即返回——官方源超时/不可达时回退镜像。
  * 单源失败（超时/网络错/非 200）不中断链；全部源都网络错则抛最后一个错误
@@ -89,11 +100,13 @@ export interface UpdateCache {
     timestamp: number;
     /** 当时查得的 npm latest。 */
     latest: string;
+    /** 当时查得的远端 engines.dsh（可选）。 */
+    enginesDsh?: string;
 }
 /** 读缓存；缺失/损坏/形状不对 → null（容错：缓存坏不挡更新检查）。 */
 export declare function readUpdateCache(path: string): UpdateCache | null;
 /** 原子写缓存（tmp + rename）；失败静默（缓存只是优化，不是正确性依赖）。 */
-export declare function writeUpdateCache(path: string, latest: string, now: number): void;
+export declare function writeUpdateCache(path: string, latest: string, now: number, enginesDsh?: string): void;
 /** 缓存是否仍新鲜（age < TTL；时钟回拨到写入前视为新鲜）。 */
 export declare function isCacheFresh(cache: UpdateCache, now: number, ttlMs?: number): boolean;
 /**

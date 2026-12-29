@@ -32,7 +32,7 @@ jobs:
       # 安装吃 bundle——改了 src 必须同 commit 重建 lib（RELEASE.md 跟仓策略）。
       - name: bundle freshness (tracked lib/ must match fresh build)
         if: matrix.os == 'ubuntu-latest'
-        run: git diff --exit-code -- lib/
+        run: git diff --exit-code -- lib/ && test -z "$(git status --porcelain -- lib/)"
 
   # 覆盖率分组门禁：只卡纯函数目录（src/format/**、src/pi/**），阈值见
   # vitest.config.ts。单独 job 而不并进矩阵——覆盖率跑一次约 50s，让 4 个
@@ -48,15 +48,15 @@ jobs:
       - run: npm ci
       - run: npm run test:coverage
 
-  # 宿主版本矩阵：`engines.dsh` 声明了整条 0.2.2 补丁线
-  # （>=0.2.2-rc.3 <0.3.0-0），就得真的在两端各编译一次，而不是只信声明。
+  # 宿主版本矩阵：`engines.dsh` 声明了整条 0.4.0 补丁线
+  # （>=0.4.0-rc.1 <0.5.0-0），随同线后续 rc 发布在此补齐两端矩阵编译验证。
   # 只跑 typecheck：下界要验的是类型契约没漂移，不是重跑全量行为测试。
   host-matrix:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        dsh-version: ['0.2.2-rc.3', '0.2.2-rc.5']
+        dsh-version: ['0.4.0-rc.1']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

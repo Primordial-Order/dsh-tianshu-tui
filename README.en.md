@@ -37,10 +37,10 @@ It is a **presentation-only plugin**: agent state comes from the session event s
 |---|---|
 | Node.js | `>=24.9.0` |
 | Package manager | [`pnpm`](https://pnpm.io/installation) installs the plugin (the host profile resolves its dependencies; enable with `corepack enable`). **Repo development and CI use `npm`; `package-lock.json` is the only lockfile** |
-| DeepSeek Harness | `@deepseek-ai/dsh@0.2.2-rc.5`, the version npm `latest` resolves to (`next` already points at the incompatible `0.3.0-rc.1`) |
+| DeepSeek Harness | `@deepseek-ai/dsh@0.4.0-rc.1` (current npm `latest` and `next` channel version) |
 | This plugin | `@huiliyi37/dsh-tianshu-tui@1.0.0-rc.10` |
 
-> The host's npm `next` tag now points to `0.3.0-rc.1`, outside this plugin's `engines.dsh` range (`>=0.2.2-rc.3 <0.3.0-0`); the host rejects the install instead of running an untested pair. The install commands therefore pin `0.2.2-rc.5`, the version this release is validated against, instead of following a moving tag. Within the `0.2.2` patch line no matching plugin release is needed. This package is not a standalone CLI.
+> This plugin's `engines.dsh` declares `>=0.4.0-rc.1 <0.5.0-0` (the `0.4.0` patch line); the install commands pin `0.4.0-rc.1`, the version validated for this branch, instead of following a moving tag so the host never runs an untested pair. Within the `0.4.0` patch line no matching plugin release is needed. This package is not a standalone CLI.
 
 ### One-click install (recommended)
 
@@ -62,10 +62,10 @@ To install without launching, append `--no-launch` on macOS/Linux. On Windows, c
 
 ```sh
 # 1. Add the plugin to an isolated tui profile
-pnpm dlx @deepseek-ai/dsh@0.2.2-rc.5 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
+pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
 
 # 2. Launch
-pnpm dlx @deepseek-ai/dsh@0.2.2-rc.5 --profile tui
+pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 --profile tui
 ```
 
 Follow the first-run guide to configure an API key, or enter `/key`. The **dsh-tianshu-tui** welcome screen confirms a successful install. Quit with `Ctrl+Q` or `/exit`.
@@ -121,7 +121,7 @@ See the [interaction guide](docs/interaction.en.md) for every command, approval 
 npm installs check for updates at startup. You can also run `/update` inside the TUI. Set `DSH_TUI_SKIP_UPDATE=1` to disable the startup check.
 
 ```sh
-pnpm dlx @deepseek-ai/dsh@0.2.2-rc.5 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
+pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
 ```
 
 Current release: **[`1.0.0-rc.10`](https://github.com/huiliyi37/dsh-tianshu-tui/releases/tag/v1.0.0-rc.10)**, adapted to host `0.2.2-rc.5`. This release improves streaming latency: the first text delta now renders through a synchronous flush, so first-character visibility drops from up to one 120ms ticker to a ≤16ms frame merge (once per step; steady-state frame rate unchanged). The ticker also no longer folds activity items twice per frame, and `--debug-perf` now reports the previously-empty delta and flush samples.

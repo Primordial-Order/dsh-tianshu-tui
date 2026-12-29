@@ -69,7 +69,7 @@ jobs:
           npm run build
 
       - name: bundle 新鲜度（跟仓 lib/ 必须与全新 build 一致）
-        run: git diff --exit-code -- lib/
+        run: git diff --exit-code -- lib/ && test -z "$(git status --porcelain -- lib/)"
 
       - name: 发布到 npm（OIDC + provenance）
         run: npm publish --access public --tag "$DIST_TAG" --provenance

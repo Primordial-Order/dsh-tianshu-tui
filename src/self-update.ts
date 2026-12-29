@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { evaluatePluginCompatibility } from '@deepseek-ai/dsh-app-boot'
 
 /** 与 package.json name 对齐；profile 依赖键、npm 包名都用它。 */
 export const TUI_PACKAGE = '@huiliyi37/dsh-tianshu-tui'
@@ -25,7 +26,7 @@ export function defaultUpdateCachePath(): string {
   return join(homedir(), '.dsh-tui', 'update-cache.json')
 }
 
-export type SkipReason = 'env' | 'ci' | 'not-npm' | 'same' | 'no-profile' | 'no-latest'
+export type SkipReason = 'env' | 'ci' | 'not-npm' | 'same' | 'no-profile' | 'no-latest' | 'incompatible-host'
 
 export type UpdatePlan =
   | { action: 'skip'; reason: SkipReason }
@@ -43,6 +44,10 @@ export interface RunSelfUpdateOptions {
   installSpec?: string
   startDir?: string
   fetchLatest?: () => Promise<string | null>
+  /** 当前运行宿主 dsh 版本（用于校验远端 latest 的 engines.dsh，防止跨线自更新自锁）。 */
+  hostVersion?: string
+  /** 远端 latest 的 engines.dsh（测试注入；真实网络路径从 registry manifest 自动读取）。 */
+  latestEnginesDsh?: string
   install?: (latest: string, profileDir: string) => Promise<void>
   /** 更新检查缓存路径（缺省 ~/.dsh-tui/update-cache.json）；仅真实网络路径使用。 */
   cachePath?: string
@@ -121,6 +126,8 @@ export function planSelfUpdate(input: {
   profileDir: string | undefined
   installSpec: string | undefined
   latest: string | null
+  hostVersion?: string
+  latestEnginesDsh?: string
 }): UpdatePlan {
   if (!shouldCheckForUpdate(input.env)) {
     return { action: 'skip', reason: input.env.CI !== undefined || input.env.VITEST !== undefined ? 'ci' : 'env' }
@@ -131,6 +138,18 @@ export function planSelfUpdate(input: {
   }
   if (input.latest === null || input.latest === '') return { action: 'skip', reason: 'no-latest' }
   if (input.latest === input.currentVersion) return { action: 'skip', reason: 'same' }
+  if (input.hostVersion !== undefined && input.latestEnginesDsh !== undefined) {
+    try {
+      const issue = evaluatePluginCompatibility(
+        { name: TUI_PACKAGE, version: input.latest, engines: { dsh: input.latestEnginesDsh } },
+        {},
+        input.hostVersion,
+      )
+      if (issue !== undefined) return { action: 'skip', reason: 'incompatible-host' }
+    } catch {
+      return { action: 'skip', reason: 'incompatible-host' }
+    }
+  }
   return { action: 'update', latest: input.latest }
 }
 
@@ -159,17 +178,46 @@ export interface FetchLatestOptions {
   fetchImpl?: typeof fetch
 }
 
-async function fetchLatestFromRegistry(
+export interface LatestRegistryMeta {
+  version: string
+  enginesDsh?: string
+}
+
+async function fetchLatestMetaFromRegistry(
   baseUrl: string,
   packageName: string,
   timeoutMs: number,
   fetchImpl: typeof fetch,
-): Promise<string | null> {
+): Promise<LatestRegistryMeta | null> {
   const url = `${baseUrl.replace(/\/$/, '')}/${packageName.replace('/', '%2f')}/latest`
   const res = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs) })
   if (!res.ok) return null
-  const body = await res.json() as { version?: unknown }
-  return typeof body.version === 'string' ? body.version : null
+  const body = await res.json() as { version?: unknown; engines?: { dsh?: unknown } }
+  if (typeof body.version !== 'string') return null
+  const enginesDsh = typeof body.engines?.dsh === 'string' ? body.engines.dsh : undefined
+  return enginesDsh === undefined ? { version: body.version } : { version: body.version, enginesDsh }
+}
+
+export async function fetchNpmLatestMeta(
+  packageName: string = TUI_PACKAGE,
+  timeoutMs = 3_000,
+  opts: FetchLatestOptions = {},
+): Promise<LatestRegistryMeta | null> {
+  const registries = opts.registries ?? npmRegistryCandidates()
+  const fetchImpl = opts.fetchImpl ?? fetch
+  let lastError: unknown
+  let sawError = false
+  for (const baseUrl of registries) {
+    try {
+      const meta = await fetchLatestMetaFromRegistry(baseUrl, packageName, timeoutMs, fetchImpl)
+      if (meta !== null) return meta
+    } catch (err) {
+      sawError = true
+      lastError = err
+    }
+  }
+  if (sawError) throw lastError
+  return null
 }
 
 /**
@@ -179,21 +227,8 @@ async function fetchLatestFromRegistry(
  * version → null（no-latest 静默跳过）。
  */
 export async function fetchNpmLatest(packageName: string = TUI_PACKAGE, timeoutMs = 3_000, opts: FetchLatestOptions = {}): Promise<string | null> {
-  const registries = opts.registries ?? npmRegistryCandidates()
-  const fetchImpl = opts.fetchImpl ?? fetch
-  let lastError: unknown
-  let sawError = false
-  for (const baseUrl of registries) {
-    try {
-      const version = await fetchLatestFromRegistry(baseUrl, packageName, timeoutMs, fetchImpl)
-      if (version !== null) return version
-    } catch (err) {
-      sawError = true
-      lastError = err
-    }
-  }
-  if (sawError) throw lastError
-  return null
+  const meta = await fetchNpmLatestMeta(packageName, timeoutMs, opts)
+  return meta?.version ?? null
 }
 
 // ── 更新检查磁盘缓存（免每启联网）─────────────────────────────
@@ -204,6 +239,8 @@ export interface UpdateCache {
   timestamp: number
   /** 当时查得的 npm latest。 */
   latest: string
+  /** 当时查得的远端 engines.dsh（可选）。 */
+  enginesDsh?: string
 }
 
 /** 读缓存；缺失/损坏/形状不对 → null（容错：缓存坏不挡更新检查）。 */
@@ -211,7 +248,11 @@ export function readUpdateCache(path: string): UpdateCache | null {
   try {
     const raw = JSON.parse(readFileSync(path, 'utf-8')) as Partial<UpdateCache>
     if (typeof raw.timestamp === 'number' && typeof raw.latest === 'string') {
-      return { timestamp: raw.timestamp, latest: raw.latest }
+      return {
+        timestamp: raw.timestamp,
+        latest: raw.latest,
+        ...(typeof raw.enginesDsh === 'string' ? { enginesDsh: raw.enginesDsh } : {}),
+      }
     }
     return null
   } catch {
@@ -220,11 +261,14 @@ export function readUpdateCache(path: string): UpdateCache | null {
 }
 
 /** 原子写缓存（tmp + rename）；失败静默（缓存只是优化，不是正确性依赖）。 */
-export function writeUpdateCache(path: string, latest: string, now: number): void {
+export function writeUpdateCache(path: string, latest: string, now: number, enginesDsh?: string): void {
   try {
     mkdirSync(dirname(path), { recursive: true })
     const tmp = `${path}.${process.pid}.tmp`
-    writeFileSync(tmp, `${JSON.stringify({ timestamp: now, latest } satisfies UpdateCache)}\n`)
+    const payload: UpdateCache = enginesDsh === undefined
+      ? { timestamp: now, latest }
+      : { timestamp: now, latest, enginesDsh }
+    writeFileSync(tmp, `${JSON.stringify(payload)}\n`)
     renameSync(tmp, path)
   } catch {
     // best-effort：磁盘不可写（只读 home/权限）时保持每启联网的原行为
@@ -330,14 +374,34 @@ export async function runSelfUpdate(opts: RunSelfUpdateOptions = {}): Promise<Up
   const currentVersion = opts.currentVersion ?? readOwnVersion(startDir) ?? ''
   const installSpec = opts.installSpec ?? (profileDir === undefined ? undefined : readInstallSpec(profileDir))
   try {
-    // 注入缝优先（测试密封化）；真实路径走 1h 磁盘缓存免每启联网
-    const latest = opts.fetchLatest !== undefined
-      ? await opts.fetchLatest()
-      : await fetchLatestWithCache({
-          cachePath: opts.cachePath ?? defaultUpdateCachePath(),
-          now: opts.now?.() ?? Date.now(),
-        })
-    const plan = planSelfUpdate({ env, currentVersion, profileDir, installSpec, latest })
+    // 注入缝优先（测试密封化）；真实路径走 1h 磁盘缓存并携带远端 engines.dsh
+    let latest: string | null
+    let latestEnginesDsh = opts.latestEnginesDsh
+    if (opts.fetchLatest !== undefined) {
+      latest = await opts.fetchLatest()
+    } else {
+      const cachePath = opts.cachePath ?? defaultUpdateCachePath()
+      const now = opts.now?.() ?? Date.now()
+      const cached = readUpdateCache(cachePath)
+      if (cached !== null && isCacheFresh(cached, now) && (opts.hostVersion === undefined || cached.enginesDsh !== undefined)) {
+        latest = cached.latest
+        latestEnginesDsh ??= cached.enginesDsh
+      } else {
+        const meta = await fetchNpmLatestMeta()
+        latest = meta?.version ?? null
+        latestEnginesDsh ??= meta?.enginesDsh
+        if (latest !== null && latest !== '') writeUpdateCache(cachePath, latest, now, meta?.enginesDsh)
+      }
+    }
+    const plan = planSelfUpdate({
+      env,
+      currentVersion,
+      profileDir,
+      installSpec,
+      latest,
+      ...(opts.hostVersion === undefined ? {} : { hostVersion: opts.hostVersion }),
+      ...(latestEnginesDsh === undefined ? {} : { latestEnginesDsh }),
+    })
     if (plan.action === 'skip') return { kind: 'noop' }
     if (profileDir === undefined) return { kind: 'noop' }
     const install = opts.install ?? installNpmVersion

@@ -22,7 +22,8 @@ interface SettingsDescribeFacet {
 
 interface PermissionNamesFacet {
   names: readonly string[]
-  current(events: readonly unknown[]): string
+  defaultPreset?: string
+  current(target: unknown): string
 }
 
 interface CredentialsDescribeFacet {
@@ -33,16 +34,37 @@ export interface LoadConfigProjectionInput {
   reflect: ConfigFlowReflect
   prefs: TuiPrefs
   env?: NodeJS.ProcessEnv
+  /** 当前活跃 Session 实例（0.4.0 permissionPresets.current(session) 读取会话投影）。 */
+  session?: unknown
   /** 当前会话紧凑渲染（与 /density 同步；写入 tui.compactMode）。 */
   compactMode?: boolean
   /** describe 返回后若已关闭面板 / 已 dispose → 不填凭据。 */
   shouldAbort?: () => boolean
 }
 
+function resolveCurrentPermission(permission: PermissionNamesFacet, session: unknown): string {
+  if (session !== undefined) {
+    try {
+      return permission.current(session)
+    } catch {
+      return permission.defaultPreset ?? permission.names[0] ?? ''
+    }
+  }
+  if (typeof permission.defaultPreset === 'string') return permission.defaultPreset
+  try {
+    return permission.current([])
+  } catch {
+    return permission.names[0] ?? ''
+  }
+}
+
 /** 组装 /config 投影；三服务全缺仍返回带 tui 的对象（不再 null）。 */
 export async function loadConfigProjection(input: LoadConfigProjectionInput): Promise<ConfigPanelProjection> {
   const settings = input.reflect.get('settings', false) as SettingsDescribeFacet | undefined
-  const permission = input.reflect.get('permission', false) as PermissionNamesFacet | undefined
+  const permission = (
+    input.reflect.get('permissionPresets', false)
+    ?? input.reflect.get('permission', false)
+  ) as PermissionNamesFacet | undefined
   const credentials = input.reflect.get('credentials', false) as CredentialsDescribeFacet | undefined
   const projection: ConfigPanelProjection = {
     settings: settings === undefined
@@ -52,7 +74,7 @@ export async function loadConfigProjection(input: LoadConfigProjectionInput): Pr
       ? null
       : {
           options: permission.names.map(n => ({ value: n, name: n })),
-          currentValue: permission.current([]),
+          currentValue: resolveCurrentPermission(permission, input.session),
         },
     credentials: [],
     tui: { ...configTuiFromPrefs(input.prefs, input.env), compactMode: input.compactMode === true },

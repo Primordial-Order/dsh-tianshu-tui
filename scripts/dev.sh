@@ -12,9 +12,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CLI="$ROOT/vendor/dsh-runtime/node_modules/@deepseek-ai/dsh/lib/bin.js"
 
 if [ ! -f "$CLI" ]; then
-  echo "缺少 vendor/dsh-runtime（官方 CLI 依赖树）。重建："
-  echo "  mkdir -p vendor && cp -R ~/.npm/_npx/*/node_modules vendor/dsh-runtime"
-  echo "（npx -y @deepseek-ai/dsh@0.2.2-rc.5 跑过一次后缓存即存在）"
+  echo "缺少 vendor/dsh-runtime（官方 CLI 依赖树）。请按 docs/LOCAL-DEV.md 用 pnpm（nodeLinker: hoisted + allowBuilds）重建到 vendor/dsh-runtime/node_modules。"
   exit 1
 fi
 
@@ -27,8 +25,8 @@ if [ -z "${DEEPSEEK_API_KEY:-}" ] && [ -f "$HOME/.dsh/.env" ]; then
 fi
 
 if [ ! -f "$PROFILE_DIR/package.json" ]; then
-  echo "首次运行：装配 profile tui（dsh-base + 本插件 link: 本仓库）..."
-  node "$CLI" plugin --profile tui add "@deepseek-ai/dsh-base@0.2.2-rc.3" "link:$ROOT"
+  echo "首次运行：装配 profile tui（dsh-base 来自 CLI 锚点 + 本插件 link: 本仓库）..."
+  node "$CLI" plugin --profile tui add "link:$ROOT"
 fi
 
 exec node "$CLI" --profile tui "$@"

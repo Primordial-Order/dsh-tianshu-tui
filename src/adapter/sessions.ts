@@ -16,7 +16,7 @@ import { rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Session, SessionEvent, SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
-import { SessionLogOffset, SessionSeq } from '@deepseek-ai/dsh-session'
+import { SessionLogOffset } from '@deepseek-ai/dsh-session'
 import { resolvePresetId } from '../preset-surface.js'
 import { EMPTY_TITLE, sessionTitleFor } from './session-title.js'
 
@@ -185,7 +185,8 @@ export function liveForkSeed(events: readonly SessionEvent[]): readonly SessionE
 }
 
 /**
- * 组装 agents.create 的 fork 参数（seed + 血缘 meta）。
+ * 组装分叉会话参数（seed + 血缘 meta）。0.4.0 起空日志走 agents.create，
+ * 非空日志走 parent.readonlyView().fork + agents.createFromData（由宿主标记 isSeeded）。
  * @param parent - 源 live 会话。
  * @param fallbackCwd - header.cwd 缺失时的工作区（启动目录）。
  */
@@ -195,7 +196,7 @@ export function forkAgentSpec(
   parentSessionId: SessionId = parent.id,
 ): {
   seed: readonly SessionEvent[]
-  meta: { cwd: string; parentSession: SessionId; isSeeded: boolean }
+  meta: { cwd: string; parentSession: SessionId }
   inheritedEventCount: SessionLogOffset
 } {
   const seed = liveForkSeed(parent.snapshotEvents())
@@ -204,7 +205,6 @@ export function forkAgentSpec(
     meta: {
       cwd: parent.header.cwd ?? fallbackCwd,
       parentSession: parentSessionId,
-      isSeeded: seed.length > 0,
     },
     inheritedEventCount: SessionLogOffset(seed.length),
   }

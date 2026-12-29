@@ -104,12 +104,14 @@ import { applySummaryEvent, emptySummaryState, summarizeSession, type SummarySta
 import { formatTurnSummary as renderTurnSummaryLine } from '../format/turn-summary.js'
 import { getToolFamily } from '../format/tool-meta.js'
 import {
+  bindJobsOrTasksSurface,
   foldActivityFromCaches, formatWorkflowSummary,
   renderActivitySection,
+  type TaskSnapshotWire as TaskSnapshotView,
 } from './activity-flow.js'
 import { buildLiveSnapshot } from './live-composition.js'
 import { chunkRows } from './row-chunk.js'
-import { WorkflowSurfaceController } from '../controllers/workflow-surface.js'
+import { WorkflowSurfaceController, createWorkflowSubscriber } from '../controllers/workflow-surface.js'
 import { DelegationSurfaceController, type SubagentsFacet } from '../controllers/delegation-surface.js'
 import { CommitSurface } from '../controllers/commit-surface.js'
 import { AttachmentPreviewController } from '../controllers/attachment-preview.js'
@@ -164,24 +166,6 @@ interface ProjectionFacet {
   ) => void): () => void
 }
 
-/** T2.3：tasks 服务最小面（不引入 dsh-tasks 依赖；id 运行时即 string）。 */
-interface TasksFacet {
-  list(): TaskSnapshotView[]
-  kill(id: string, caller?: unknown, reason?: string): 'requested' | 'already-finished'
-  onTaskDone(listener: (snapshot: TaskSnapshotView) => void): () => void
-  attachSurface(name: string): () => void
-}
-
-/** T2.3：tasks.list() 返回项的最小 wire 形状（status/detail/startedAt 渲染所需）。 */
-interface TaskSnapshotView {
-  readonly id: string
-  readonly kind: string
-  readonly label: string
-  readonly status: 'running' | 'stopping' | 'completed' | 'killed' | 'failed'
-  readonly detail?: string
-  readonly startedAt: number
-}
-
 import { WorkflowStatusLine } from '../statusline.js'
 import {
   BUILTIN_COMMAND_NAMES,
@@ -215,11 +199,10 @@ import { buildSessionPickerItems, formatSessionAge } from '../restore-session.js
 // 类型推导（user-approval 的 module augmentation）。不 import 具体类型——
 // 该包的 lib 声明带 .ts 后缀相对导入，跨包 tsc 解析会触发 rootDir 冲突。
 import type {} from '@deepseek-ai/dsh-user-approval'
-// T2.1/T2.2：subagent/workflow 事件从属主 import（module augmentation 同源，
-// 避免本地 wire 声明与属主 Events 合并成 union 污染全局 ctx.on 类型；
-// handler 参数仍按本地结构子集标注，属主类型逆变兼容）。
+// T2.1：subagent 事件从属主 import（module augmentation 同源，避免本地 wire 声明
+// 与属主 Events 合并成 union 污染全局 ctx.on 类型；handler 参数按本地结构子集标注）。
+// 0.4.0 起上游移除了官方 dsh-workflow 包，workflow/* 改由 workflow-surface 本地窄桥接。
 import type {} from '@deepseek-ai/dsh-subagent'
-import type {} from '@deepseek-ai/dsh-workflow'
 // #39：skills/change 订阅类型（dsh-skill module augmentation；同款副作用导入）。
 import type {} from '@deepseek-ai/dsh-skill'
 
@@ -1371,7 +1354,7 @@ export class TuiApp {
    */
   async attach(initialSessionId?: SessionId): Promise<void> {
     if (this.disposed) throw new Error('TuiApp already disposed')
-    // 宿主线守卫已由 engines.dsh 承担：本版只接受 >=0.3.0-rc.1 <0.4.0-0，旧宿主
+    // 宿主线守卫已由 engines.dsh 承担：本版只接受 >=0.4.0-rc.1 <0.5.0-0，旧宿主
     // 在 install 期就被兼容门拒绝，不会再跑到这里。0.3.0 起 `Session` 是纯接口
     // （无 prototype），原先的 snapshotEvents 探测既无法实现，也不再需要。
     // 宿主服务就绪窗口：cmdlineArgs/appExit 由 launcher 在 boot prepare 提供，
@@ -2604,7 +2587,7 @@ export class TuiApp {
     // T2.2：workflow 事件订阅（start/phase/log/agent-start/agent-end/end → 缓存；
     // 跨会话运行，attach 订阅 dispose 释放）。六个 disposer 全部收集——
     // 只存 start 会让其余五个在每次挂载时泄漏。
-    this.workflowDisposer = this.workflowSurface.attach((event, cb) => this.ctx.on(event, cb))
+    this.workflowDisposer = this.workflowSurface.attach(createWorkflowSubscriber(this.ctx))
     // T2.3：后台任务同步快照 + 完成通知 + 控制面。
     this.taskDoneDisposer?.()
     this.taskSurfaceDisposer?.()
@@ -2615,27 +2598,34 @@ export class TuiApp {
       this.commitToScrollback({ text: `⚠ 切换会话：丢弃 ${this.submitQueue.size()} 条未发送的排队消息`, trailingNewline: true })
     }
     this.submitQueue.clear(); this.errorAnnouncer.reset()
-    const tasks = this.ctx.reflect.get('tasks', false) as TasksFacet | undefined
-    if (tasks !== undefined) {
-      this.taskSnapshots = tasks.list()
-      this.taskDoneDisposer = tasks.onTaskDone((snapshot) => {
-        this.taskNotice = `✓ 任务完成: ${snapshot.label}`
-        this.taskSnapshots = tasks.list()
-        notifyOs({ title: 'dsh · 任务完成', body: snapshot.label }, this.prefs)
+    const boundTasks = bindJobsOrTasksSurface({
+      reflect: this.ctx.reflect,
+      sessionId: id,
+      onUpdate: (next) => { this.taskSnapshots = next; this.flushLiveRender() },
+      onSettledNotice: (label, next) => {
+        this.taskNotice = `✓ 任务完成: ${label}`
+        this.taskSnapshots = next
+        notifyOs({ title: 'dsh · 任务完成', body: label }, this.prefs)
         writeBell(this.stdout, process.env, this.prefs)
         this.flushLiveRender()
-      })
-      this.taskSurfaceDisposer = tasks.attachSurface('tui')
-    }
+      },
+    })
+    this.taskSnapshots = boundTasks.snapshots
+    this.taskDoneDisposer = boundTasks.doneDisposer
+    this.taskSurfaceDisposer = boundTasks.surfaceDisposer
     this.flushLiveRender()
   }
 
   /** T3.2：刷新 /config 投影（宿主服务可缺；终端段始终带上）。 */
   private async refreshConfigProjection(): Promise<void> {
+    const activeSession = this.activeSessionId === null
+      ? undefined
+      : this.ctx.sessions.get(this.activeSessionId)
     const next = await loadConfigProjection({
       reflect: this.ctx.reflect,
       prefs: this.prefs,
       compactMode: this.compactMode,
+      ...(activeSession === undefined ? {} : { session: activeSession }),
       shouldAbort: () => this.disposed || !this.inspect.is('config'),
     })
     if (this.disposed || !this.inspect.is('config')) return

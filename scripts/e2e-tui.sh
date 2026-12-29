@@ -16,6 +16,11 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CLI="$ROOT/vendor/dsh-runtime/node_modules/@deepseek-ai/dsh/lib/bin.js"
 EXPECT="$(command -v expect || true)"
 
+if [ ! -f "$CLI" ]; then
+  echo "缺少 vendor/dsh-runtime（官方 CLI 依赖树）。请按 docs/LOCAL-DEV.md 构建 vendor/dsh-runtime/node_modules。" >&2
+  exit 1
+fi
+
 # node 版本金丝雀：宿主入口用 import.meta.main（node ≥24.4）——过旧的
 # node 下 CLI 静默 no-op（exit 0 无输出），expect 直接断连，报错极难读。
 if [ -z "$(node "$CLI" --version 2>/dev/null || true)" ]; then
@@ -23,28 +28,18 @@ if [ -z "$(node "$CLI" --version 2>/dev/null || true)" ]; then
   exit 1
 fi
 
-if [ ! -f "$CLI" ]; then
-  echo "缺少 vendor/dsh-runtime（官方 CLI 依赖树）。先跑:" >&2
-  echo "  npx -y @deepseek-ai/dsh@0.2.2-rc.5 --version   # 生成 npx 缓存" >&2
-  echo "  node scripts/dev.mjs --version      # 自动从缓存拷贝到 vendor/" >&2
-  exit 1
-fi
 if [ -z "$EXPECT" ]; then
   echo "缺少 expect（交互式终端驱动）。macOS 自带；Linux: apt install expect / brew install expect" >&2
   exit 1
 fi
 
-# 独立 DSH_HOME：复用 .dsh-dev 的 profile 装配（node_modules 软链，省拷贝），
-# sessions/settings 从零开始——测试数据与开发者环境完全隔离。
+# 独立 DSH_HOME：直接以 link:$ROOT 离线秒级装配（0.4.0 起 dsh-base 由 CLI 锚点直解，
+# 不做整目录 node_modules 软链，避免物理包越出 profile 拦截层），测试数据与开发者环境完全隔离。
 E2E_HOME="$(mktemp -d /tmp/dsh-tui-e2e-home.XXXXXX)"
 OLD_PROJ="/tmp/dsh-tui-e2e-old"
 NEW_PROJ="/tmp/dsh-tui-e2e-new"
-mkdir -p "$E2E_HOME/profiles/tui" "$OLD_PROJ" "$NEW_PROJ"
-cp "$ROOT/.dsh-dev/profiles/tui/package.json" "$E2E_HOME/profiles/tui/"
-[ -f "$ROOT/.dsh-dev/profiles/tui/cordis.yml" ] && cp "$ROOT/.dsh-dev/profiles/tui/cordis.yml" "$E2E_HOME/profiles/tui/"
-[ -f "$ROOT/.dsh-dev/profiles/tui/cordis.patch.yml" ] && cp "$ROOT/.dsh-dev/profiles/tui/cordis.patch.yml" "$E2E_HOME/profiles/tui/"
-[ -f "$ROOT/.dsh-dev/profiles/tui/pnpm-workspace.yaml" ] && cp "$ROOT/.dsh-dev/profiles/tui/pnpm-workspace.yaml" "$E2E_HOME/profiles/tui/"
-ln -s "$ROOT/.dsh-dev/profiles/tui/node_modules" "$E2E_HOME/profiles/tui/node_modules"
+mkdir -p "$OLD_PROJ" "$NEW_PROJ"
+DSH_HOME="$E2E_HOME" node "$CLI" plugin --profile tui add "link:$ROOT" >/dev/null
 
 # 0.1.5 起 key-flow 会在缺 key 时自动弹设置框吞掉后续键入——注入占位 key
 # 让弹窗不弹（被测的会话管理流程不需要真 key；进程环境同名变量优先）。

@@ -27,12 +27,17 @@ function makeCtx(overrides: {
   header?: { cwd?: string }
 } = {}): {
   ctx: Context & {
-    agents: { create: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn> }
+    agents: {
+      create: ReturnType<typeof vi.fn>
+      createFromData: ReturnType<typeof vi.fn>
+      get: ReturnType<typeof vi.fn>
+    }
     sessions: { get: ReturnType<typeof vi.fn> }
     agentDefaultModel: { currentSelection: ReturnType<typeof vi.fn> }
     on: ReturnType<typeof vi.fn>
     reflect: { get: ReturnType<typeof vi.fn> }
   }
+  forkSpy: ReturnType<typeof vi.fn>
   /** 最近一次 session/event 注册的 handler（按需手动触发）。 */
   emit: (ownerId: SessionId, e: SessionEvent) => void
   /** on 返回的 disposer 台账（断言订阅释放）。 */
@@ -45,15 +50,18 @@ function makeCtx(overrides: {
     agent: { followup: vi.fn() },
     dispose: vi.fn(async () => {}),
   } as unknown as AgentHandle & { agent: { followup: ReturnType<typeof vi.fn> }; dispose: ReturnType<typeof vi.fn> }
+  const forkSpy = vi.fn(async (childId: SessionId, options: unknown) => ({ childId, options }))
   const ctx = {
     agents: {
       create: vi.fn(async () => overrides.createHandle?.() ?? handle),
+      createFromData: vi.fn(async () => overrides.createHandle?.() ?? handle),
       get: vi.fn(),
     },
     sessions: {
       get: vi.fn(() => ({
         events: overrides.events ?? [],
         snapshotEvents(this: { events?: unknown[] }) { return this.events ?? [] },
+        readonlyView: () => ({ fork: forkSpy }),
         requestHeader: vi.fn(() => undefined),
         header: overrides.header ?? { id: ACTIVE, version: 0, createdAt: 1, isSeeded: false },
       })),
@@ -68,7 +76,11 @@ function makeCtx(overrides: {
       return () => { feedReleased = true }
     }),
   } as unknown as Context & {
-    agents: { create: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn> }
+    agents: {
+      create: ReturnType<typeof vi.fn>
+      createFromData: ReturnType<typeof vi.fn>
+      get: ReturnType<typeof vi.fn>
+    }
     sessions: { get: ReturnType<typeof vi.fn> }
     agentDefaultModel: { currentSelection: ReturnType<typeof vi.fn> }
     on: ReturnType<typeof vi.fn>
@@ -76,6 +88,7 @@ function makeCtx(overrides: {
   }
   return {
     ctx,
+    forkSpy,
     emit: (ownerId, e) => { handler?.({ id: ownerId }, e) },
     released: { get feed() { return feedReleased } },
     handle,
@@ -117,13 +130,13 @@ describe('completedTurnSeed', () => {
 })
 
 describe('BtwController', () => {
-  it('ask 创建 btw agent（seed 正确）并 followup 侧问', async () => {
+  it('ask 创建 btw agent（非空历史走 readonlyView().fork + createFromData）并 followup 侧问', async () => {
     const events = [
       event(0, 'user/message'),
       event(1, 'turn/start'),
       event(2, 'turn/end', { reason: { kind: 'stop' } }),
     ]
-    const { ctx, handle } = makeCtx({ events })
+    const { ctx, forkSpy, handle } = makeCtx({ events })
     const controller = new BtwController({
       ctx,
       activeSessionId: () => ACTIVE,
@@ -131,12 +144,14 @@ describe('BtwController', () => {
     })
     await controller.ask('这个函数的时间复杂度是多少？')
 
-    expect(ctx.agents.create).toHaveBeenCalledTimes(1)
-    const createArgs = ctx.agents.create.mock.calls[0]?.[0] as
-      | { seed: readonly string[]; sessionId: SessionId; agentOptions: { provider: string; model: string } }
+    expect(ctx.agents.create).not.toHaveBeenCalled()
+    expect(forkSpy).toHaveBeenCalledTimes(1)
+    expect(forkSpy.mock.calls[0]?.[0]).not.toBe(ACTIVE)
+    expect(forkSpy.mock.calls[0]?.[1]).toMatchObject({ at: 2 })
+    expect(ctx.agents.createFromData).toHaveBeenCalledTimes(1)
+    const createArgs = ctx.agents.createFromData.mock.calls[0]?.[1] as
+      | { agentOptions: { provider: string; model: string } }
       | undefined
-    expect(createArgs?.seed).toHaveLength(3)
-    expect(createArgs?.sessionId).not.toBe(ACTIVE)
     expect(createArgs?.agentOptions).toEqual({ provider: 'mock', model: 'mock' })
     expect(handle.agent.followup).toHaveBeenCalledTimes(1)
     // followup 收到的是 identified user message（send 适配层契约）。
@@ -164,7 +179,7 @@ describe('BtwController', () => {
     ctx.reflect.get.mockImplementation((name: string) => (
       name === 'agentPresets' ? { mount: vi.fn(), composeFrom } : undefined
     ))
-    ctx.agents.create.mockImplementation(async (opts: { setup?: (c: unknown, a: unknown) => void | Promise<void> }) => {
+    ctx.agents.createFromData.mockImplementation(async (_data: unknown, opts: { setup?: (c: unknown, a: unknown) => void | Promise<void> }) => {
       await opts.setup?.({ child: 1 }, { model: { select: vi.fn() } })
       return handle
     })
@@ -203,32 +218,30 @@ describe('BtwController', () => {
     controller.dispose()
   })
 
-  it('ask 把父会话 cwd 与 parentSession/isSeeded+inheritedEventCount 写入 create', async () => {
+  it('ask 把父会话 cwd 与 parentSession 边界传入 readonlyView().fork', async () => {
     const events = [
       event(0, 'user/message'),
       event(1, 'turn/start'),
       event(2, 'turn/end', { reason: { kind: 'stop' } }),
     ]
-    const { ctx } = makeCtx({ events, header: { cwd: '/workspace' } })
+    const { ctx, forkSpy } = makeCtx({ events, header: { cwd: '/workspace' } })
     const controller = new BtwController({
       ctx,
       activeSessionId: () => ACTIVE,
       timeoutMs: 1000,
     })
     await controller.ask('q')
-    const createArgs = ctx.agents.create.mock.calls[0]?.[0] as
-      | { meta?: { cwd?: string; parentSession?: SessionId; isSeeded?: boolean }; inheritedEventCount?: number; seed: readonly unknown[] }
-      | undefined
-    expect(createArgs?.meta).toEqual({
-      cwd: '/workspace',
-      parentSession: ACTIVE,
-      isSeeded: true,
+    expect(forkSpy).toHaveBeenCalledWith(expect.any(String), {
+      at: 2,
+      meta: {
+        cwd: '/workspace',
+        parentSession: ACTIVE,
+      },
     })
-    expect(createArgs?.inheritedEventCount).toBe(3)
     controller.dispose()
   })
 
-  it('ask 父会话无 cwd 时回退 process.cwd()', async () => {
+  it('ask 父会话无 cwd 时回退 process.cwd()（空日志走 agents.create）', async () => {
     const { ctx } = makeCtx()
     const controller = new BtwController({
       ctx,
@@ -237,14 +250,12 @@ describe('BtwController', () => {
     })
     await controller.ask('q')
     const createArgs = ctx.agents.create.mock.calls[0]?.[0] as
-      | { meta?: { cwd?: string; parentSession?: SessionId; isSeeded?: boolean }; inheritedEventCount?: number }
+      | { meta?: { cwd?: string; parentSession?: SessionId } }
       | undefined
     expect(createArgs?.meta).toEqual({
       cwd: process.cwd(),
       parentSession: ACTIVE,
-      isSeeded: false,
     })
-    expect(createArgs?.inheritedEventCount).toBe(0)
     controller.dispose()
   })
 

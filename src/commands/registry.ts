@@ -83,9 +83,10 @@ export interface SlashParse {
   text: string
 }
 
-/** /compact 所需的最小 compact 服务面（不引入 dsh-compact 依赖）。 */
-interface CompactFacet {
-  compactIfNeeded(
+/** /compact 所需的最小 compaction 服务面（0.4.0 服务名为 compaction，兼容旧 compact mock）。 */
+interface CompactionFacet {
+  compactNow?(agent: unknown, signal: AbortSignal): Promise<unknown>
+  compactIfNeeded?(
     agent: { session: { id: SessionId }; options: { provider?: string; model?: string } },
     trigger: 'pressure' | 'context-overflow',
     signal: AbortSignal,
@@ -438,14 +439,17 @@ export function createBuiltinCommands(deps: BuiltinCommandDeps): SlashCommand[] 
     {
       name: 'compact',
       category: '会话',
-      description: '压缩当前会话（需 compact 服务）',
+      description: '压缩当前会话（需 compaction 服务）',
       run: async ({ text: _text, echo, ctx, sessionId }) => {
-        // reflect.get 读取可选服务（Cordis 4 注入代理：属性访问未注册服务
-        // 抛 "without inject"——与 T4 sessionProjections 同款修复）
+        // reflect.get 读取可选服务（0.4.0 官方服务名为 compaction、手动入口为 compactNow；
+        // 兼容旧 compact / compactIfNeeded 测试桩）。
         const agent = sessionId === null ? undefined : ctx.agents.get(sessionId)
-        const compact = serviceForAgent(ctx, agent, 'compact') as CompactFacet | undefined
-        if (compact === undefined) {
-          echo('⚠ compact 服务不可用（未加载 compact 插件）')
+        const compaction = (
+          serviceForAgent(ctx, agent, 'compaction')
+          ?? serviceForAgent(ctx, agent, 'compact')
+        ) as CompactionFacet | undefined
+        if (compaction === undefined) {
+          echo('⚠ compact 服务不可用（未加载 compaction 插件）')
           return
         }
         if (sessionId === null) {
@@ -457,12 +461,14 @@ export function createBuiltinCommands(deps: BuiltinCommandDeps): SlashCommand[] 
           echo('⚠ 会话不存在')
           return
         }
-        /* v8 ignore next -- agent 已在上方 undefined 检查放行，此处仅类型收窄；noUncheckedIndexedAccess 防御 */
-        const result = await compact.compactIfNeeded(
-          { session, options: agent?.options ?? {} },
-          'pressure',
-          new AbortController().signal,
-        )
+        const signal = new AbortController().signal
+        const result = typeof compaction.compactNow === 'function' && agent !== undefined
+          ? await compaction.compactNow(agent, signal)
+          : await compaction.compactIfNeeded!(
+              { session, options: agent?.options ?? {} },
+              'pressure',
+              signal,
+            )
         echo(result === null ? '无需压缩（或无可压缩范围）' : '压缩完成')
       },
     },
@@ -553,23 +559,28 @@ export function createBuiltinCommands(deps: BuiltinCommandDeps): SlashCommand[] 
       category: '面板',
       description: '任务窗格：无参切换；kill <id> 终止后台任务',
       argsHint: '[kill <id>]',
-      run: ({ text, echo, ctx }) => {
+      run: ({ text, echo, ctx, sessionId }) => {
         /* v8 ignore next -- split(/\s+/) 恒返回非空数组，[0] 必有值；noUncheckedIndexedAccess 收窄防御 */
         const sub = text.split(/\s+/)[0] ?? ''
         if (sub === 'kill') {
-          // T2.3：task kill 接线 ctx.tasks.kill（reflect.get 读取可选服务；
-          // 与 /compact /goal 同款——tasks 插件未装配时报不可用，fails loud）。
+          // 0.4.0 宿主后台任务服务名为 jobs（JobRegistry.kill(id, caller?)），兼容旧 tasks 测试桩。
           const id = text.slice(sub.length).trim()
           if (id === '') {
             echo('用法: /tasks kill <id>')
             return
           }
-          const tasks = ctx.reflect.get('tasks', false) as TasksFacet | undefined
-          if (tasks === undefined) {
-            echo('⚠ tasks 服务不可用（未加载 tasks 插件）')
+          const jobs = ctx.reflect.get('jobs', false) as TasksFacet | undefined
+          const legacyTasks = jobs === undefined
+            ? ctx.reflect.get('tasks', false) as TasksFacet | undefined
+            : undefined
+          const svc = jobs ?? legacyTasks
+          if (svc === undefined) {
+            echo('⚠ tasks 服务不可用（未加载 jobs 插件）')
             return
           }
-          const result = tasks.kill(id)
+          const result = jobs !== undefined && sessionId !== null
+            ? jobs.kill(id, sessionId)
+            : svc.kill(id)
           echo(result === 'already-finished' ? `任务已结束: ${id}` : `已请求终止任务: ${id}`)
           return
         }

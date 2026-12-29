@@ -91,6 +91,20 @@ export interface WorkflowSubscribe {
   (event: 'workflow/end', cb: (info: WorkflowRunInfoWire, result: WorkflowResultWire) => void): () => void
 }
 
+/**
+ * 将未挂载 @deepseek-ai/dsh-workflow 类型扩充的宿主 Context 适配为 WorkflowSubscribe。
+ * 0.4.0 起上游移除了官方 dsh-workflow 包，Cordis Events 不再自带 workflow/* 声明；
+ * 经此窄范围桥接保留对外部/社区 workflow 插件事件的订阅兼容，不污染全局 Events。
+ */
+export function createWorkflowSubscriber(host: { readonly on: unknown }): WorkflowSubscribe {
+  const on = host.on as (
+    this: unknown,
+    event: WorkflowEventName,
+    cb: (...args: never[]) => void,
+  ) => () => void
+  return ((event: WorkflowEventName, cb: (...args: never[]) => void) => on.call(host, event, cb)) as WorkflowSubscribe
+}
+
 export interface WorkflowSurfaceOptions {
   /**
    * workflow/end 折叠完成后的宿主副作用：落 scrollback 汇总 + 系统通知 +

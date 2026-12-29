@@ -37,7 +37,7 @@ describe('createForkedAgent', () => {
 
     expect(ctx.agents.create).toHaveBeenCalledWith(expect.objectContaining({
       agentOptions: pending,
-      seed: parent.events,
+      meta: { cwd: '/w', parentSession: SessionId('session-parent') },
     }))
     expect(ctx.agentDefaultModel.currentSelection).not.toHaveBeenCalled()
     expect(agentCtx.on.mock.calls.map(call => call[0])).toEqual(['agent/pre-step'])
@@ -66,5 +66,44 @@ describe('createForkedAgent', () => {
       agentOptions: { provider: 'used-p', model: 'used-m', reasoningEffort: 'high' },
     }))
     expect(ctx.agentDefaultModel.currentSelection).not.toHaveBeenCalled()
+  })
+
+  it('非空历史走 parent.readonlyView().fork + ctx.agents.createFromData（0.4.0 契约）', async () => {
+    const forkData = { header: { id: 'forked' } }
+    const fork = vi.fn(async () => forkData)
+    const events = [
+      { seq: 0, time: 0, type: 'turn/start' },
+      { seq: 1, time: 1, type: 'turn/end' },
+    ]
+    const parent = {
+      events,
+      snapshotEvents() { return events },
+      readonlyView: () => ({ fork }),
+      header: { cwd: '/w' },
+      requestHeader: () => ({ config: { provider: 'used-p', model: 'used-m' } }),
+    }
+    const ctx = {
+      agents: {
+        get: vi.fn(() => undefined),
+        create: vi.fn(),
+        createFromData: vi.fn(async () => ({ agent: { session: parent }, dispose: vi.fn() })),
+      },
+      agentDefaultModel: { currentSelection: vi.fn(() => ({ provider: 'default-p', model: 'default-m' })) },
+      reflect: { get: vi.fn(() => undefined) },
+    }
+
+    const { childId } = await createForkedAgent(ctx as never, parent as never, SessionId('session-parent'), '/w')
+
+    expect(ctx.agents.create).not.toHaveBeenCalled()
+    expect(fork).toHaveBeenCalledWith(childId, {
+      at: 1,
+      meta: { cwd: '/w', parentSession: SessionId('session-parent') },
+    })
+    expect(ctx.agents.createFromData).toHaveBeenCalledWith(
+      forkData,
+      expect.objectContaining({
+        agentOptions: { provider: 'used-p', model: 'used-m' },
+      }),
+    )
   })
 })

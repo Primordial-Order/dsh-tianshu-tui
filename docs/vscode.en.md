@@ -8,7 +8,7 @@ dsh-tianshu-tui is a terminal application and runs directly in the VS Code integ
 2. Open the VS Code integrated terminal (Terminal → New Terminal) and run:
 
 ```sh
-npx -y @deepseek-ai/dsh@0.2.2-rc.5 --profile tui
+pnpm --allow-build=@deepseek-ai/dsh-subprocess-local --allow-build=koffi --allow-build=node-pty --allow-build=protobufjs dlx @deepseek-ai/dsh@0.4.0-rc.1 --profile tui
 ```
 
 ## Recommended Terminal Settings

@@ -263,14 +263,12 @@ export declare class TuiApp {
     private projectionDisposer;
     /** T5：紧凑渲染模式（/density 切换）——工具卡仅标题行。 */
     private compactMode;
-    /** reasoning 流缓冲（reasoning-delta 累积）；段结束 commitReasoningBlock 落底清空。 */
-    private reasoningText;
-    /** 当前推理段起点（首个 reasoning-delta 的事件时间，Unix epoch ms）；live/落底耗时数据源。 */
-    private reasoningStartedAt;
-    /** 最近一次已落底推理块（折叠头行 + 保留全文；Ctrl+O 展开查看）。会话切换清理。 */
-    private lastReasoningBlock;
-    /** Ctrl+O 展开/收起最近推理块（live 区展示全文；scrollback 保持折叠头行）。 */
-    private reasoningExpanded;
+    /**
+     * 推理段落的全部可变状态（第 0 波聚合）：把原先散落在 4 个字段里的
+     * 「当前段缓冲 / 段起点 / 最近落底块 / 展开态」收进单一所有权边界。
+     * 目的是让将来的抽取只需搬一个对象，而不是搬 4 个字段 + 37 处引用。
+     */
+    private readonly reasoning;
     /**
      * 本轮 step 是否已为首个文本 delta 做过同步穿透渲染。
      * 首个 text delta 立即 flush，让首字不必等 live 区 120ms ticker；后续 delta
