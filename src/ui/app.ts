@@ -78,9 +78,10 @@ import { trackAgent, type LiveAgent } from '../adapter/live.js'
 import { controlsFromHandle, controlsFromRegistry, type AgentControls } from '../adapter/send.js'
 import {
   listSessions, loadHistory, flushAll, getSession,
-  findMostRecentEmptySession, clearEmptySessionArtifact, type SessionSummary,
+  findMostRecentEmptySession, clearEmptySessionArtifact, resolveRewindCutSeq, type SessionSummary,
 } from '../adapter/sessions.js'
-import { createForkedAgent } from '../adapter/fork-agent.js'
+import { createForkedAgent, createRewoundAgent, discardRewoundAgent } from '../adapter/fork-agent.js'
+import { shortSessionLabel } from '../session-label.js'
 import { sessionTitleFor } from '../adapter/session-title.js'
 import { updateNoticeText, autoRestartNoticeText, updateNoticePackage, readOwnVersion, readOwnChangelog, parseChangelog, simplifyChangelogMarkdown, checkForUpdate as runUpdateCheck, defaultUpdateCachePath, type UpdateCheckResult } from '../self-update.js'
 import { kittyKeyboardPopSeq, kittyKeyboardPushSeq, supportsOsc52 } from '../term-caps.js'
@@ -2113,16 +2114,28 @@ export class TuiApp {
 
   /**
    * C3 项 3：打开 rewind overlay（/rewind）。检查点 = transcript 里真人用户
-   * 说过的非空 `user/message`；执行回调做「文件回退 + 会话截断 + 持久化截断」。
-   * @returns 是否已打开（无活跃会话或无可回退用户消息时 false）。
+   * 说过的非空 `user/message`；执行回调基于宿主 0.4.0 原生 fork-rewind 契约
+   * 派生 `origin: 'rewind'` 新会话并回填撤回消息（可选文件回退按宿主
+   * `fsSnapshot` 装配能力门控）。
+   * @returns 是否已打开（无活跃会话、运行中或无可回退用户消息时 false）。
    */
   rewindSession(): boolean {
     const overlay = this.overlay
     const rewind = this.rewindOverlay
     if (overlay === null || rewind === null || this.activeSessionId === null) return false
+    if (this.liveAgent?.state.status === 'running') {
+      this.echoWarn('当前回合正在运行，请先打断后再回退')
+      return false
+    }
     const messages = collectUserRewindCheckpoints(this.transcript?.view.messages ?? [])
     if (messages.length === 0) { this.echoWarn('没有可回退的用户消息'); return false }
-    rewind.setMessages(messages, (mode, atSeq) => this.executeRewind(mode, atSeq))
+    const fsSnapshotAvailable = this.ctx.reflect.get('fsSnapshot.histories', false) !== undefined
+    const textBySeq = new Map(messages.map(m => [m.seq, m.text]))
+    rewind.setMessages(
+      messages,
+      (mode, atSeq) => this.executeRewind(mode, atSeq, textBySeq.get(atSeq) ?? ''),
+      { fsSnapshotAvailable },
+    )
     overlay.activate('rewind')
     return true
   }
@@ -2331,7 +2344,12 @@ export class TuiApp {
     const titled = []
     for (const row of rows) {
       const events = await loadHistory(this.ctx, row.id)
-      titled.push({ id: row.id, createdAt: row.createdAt, title: sessionTitleFor(events) })
+      titled.push({
+        id: row.id,
+        createdAt: row.createdAt,
+        title: sessionTitleFor(events),
+        ...(row.origin !== undefined ? { origin: row.origin } : {}),
+      })
     }
     const { items, selectedIndex } = buildSessionPickerItems(titled, {
       now: Date.now(),
@@ -2343,78 +2361,91 @@ export class TuiApp {
     overlay.activate('picker')
   }
 
-  /**
-   * C3 项 3：执行回退。mode 决定范围：
-   * - convo：仅截断会话（内存 + 持久化）
-   * - code：仅文件回退（FileHistory.rewindToBoundary）
-   * - both：两者
-   * 持久化失败向上抛（RewindOverlay 显示错误）；文件快照缺失计入 filesSkipped。
-   * @returns 文件变更数/缺口数与截断 seq。
-   */
-  private async executeRewind(mode: RewindMode, atSeq: number): Promise<RewindResult> {
+  /** C3 项 3：执行回退（convo 派生 origin:'rewind' 子会话并回填消息；code/both 经 fs-snapshot 恢复文件）。 */
+  private async executeRewind(mode: RewindMode, atSeq: number, retractedText = ''): Promise<RewindResult> {
+    if (this.activeSessionId === null) throw new Error('当前无活跃会话可回退')
+    if (this.liveAgent?.state.status === 'running') {
+      throw new Error('当前回合正在运行，请先打断后再回退')
+    }
+    const prevSessionId = this.activeSessionId
+    const parent = this.ctx.sessions.get(prevSessionId)
+    if (parent === undefined) throw new Error('当前会话不存在，无法回退')
+    const cutSeq = resolveRewindCutSeq(parent.snapshotEvents(), atSeq)
+
+    if (mode === 'code') {
+      const r = await this.rewindFiles(prevSessionId, parent, cutSeq)
+      return { filesChanged: r.changed, filesSkipped: r.skipped }
+    }
+    if (mode === 'both' && this.ctx.reflect.get('fsSnapshot.histories', false) === undefined) {
+      throw new Error('rewind 文件快照不可用（fs-snapshot 未装配）')
+    }
+
+    const rewound = await createRewoundAgent(this.ctx, parent, prevSessionId, cutSeq, process.cwd())
     let filesChanged = 0
     let filesSkipped: number | undefined
-    if (mode !== 'convo') {
-      const r = await this.rewindFiles(atSeq)
-      filesChanged = r.changed
-      filesSkipped = r.skipped
+    if (mode === 'both') {
+      try {
+        const r = await this.rewindFiles(prevSessionId, parent, cutSeq)
+        filesChanged = r.changed
+        filesSkipped = r.skipped
+      } catch (err) {
+        await discardRewoundAgent(this.ctx, rewound)
+        throw err
+      }
     }
-    const result: RewindResult = { filesChanged }
-    // exactOptionalPropertyTypes：undefined 时省略字段（缺省 = 无缺口）
+    if (this.activeSessionId !== prevSessionId) {
+      await discardRewoundAgent(this.ctx, rewound)
+      throw new Error('会话已切换，回退已取消')
+    }
+
+    await this.detachProjections({ keepHandle: true })
+    this.dynamicRowsHighWater = 0
+    this.model = rewound.handle.agent.model
+    this.ownedHandle = rewound.handle
+    this.controls = controlsFromHandle(rewound.handle)
+    this.activeSessionId = rewound.childId
+    this.commitToScrollback({
+      text: color(
+        `── ⟲ 已回退并切换到会话 #${shortSessionLabel(rewound.childId)}（源自 #${shortSessionLabel(prevSessionId)}，原会话已保留）──`,
+        this.theme.muted,
+      ),
+      trailingNewline: true,
+    })
+    this.mountSession(rewound.childId)
+    const backfilled = retractedText.trim() !== ''
+    if (backfilled) this.inputLine.setValue(retractedText, retractedText.length)
+
+    const result: RewindResult = {
+      filesChanged,
+      truncatedTo: cutSeq,
+      rewoundSessionId: rewound.childId,
+      backfilled,
+    }
     if (filesSkipped !== undefined) result.filesSkipped = filesSkipped
-    if (mode === 'convo' || mode === 'both') {
-      await this.truncateSession(atSeq)
-      result.truncatedTo = atSeq
-    }
     return result
   }
 
-  /** 文件回退：收集 atSeq 之后的写工具 callId，经 fs-snapshot FileHistory 恢复。 */
-  private async rewindFiles(atSeq: number): Promise<{ changed: number; skipped: number }> {
-    if (this.activeSessionId === null) return { changed: 0, skipped: 0 }
-    const session = this.ctx.sessions.get(this.activeSessionId)
+  /** 文件回退：收集 cutSeq 之后的写工具 callId，经 fs-snapshot FileHistory 恢复。 */
+  private async rewindFiles(
+    sessionId: SessionId,
+    session: ReturnType<Context['sessions']['get']>,
+    cutSeq: number,
+  ): Promise<{ changed: number; skipped: number }> {
     if (session === undefined) return { changed: 0, skipped: 0 }
-    // fs-snapshot 快照索引经 reflect 获取（tui 不静态依赖该包；未装配时 fail loud）
     const histories = this.ctx.reflect.get('fsSnapshot.histories', false) as
       | Map<string, { rewindToBoundary(ids: Set<string>): Promise<{ changed: string[]; skipped: number }> }> | undefined
-    if (histories === undefined) {
-      throw new Error('rewind 文件快照不可用（fs-snapshot 未装配）')
-    }
-    const fh = histories.get(this.activeSessionId)
-    if (fh === undefined) return { changed: 0, skipped: 0 } // 该会话无快照记录（无写工具调用）
-    // 边界后写工具 callId：扫事件日志中 seq > atSeq 的 tool/call
+    if (histories === undefined) throw new Error('rewind 文件快照不可用（fs-snapshot 未装配）')
+    const fh = histories.get(sessionId)
+    if (fh === undefined) return { changed: 0, skipped: 0 }
     const postBoundaryIds = new Set<string>()
     for (const e of session.snapshotEvents()) {
-      if (e.seq <= atSeq) continue
+      if (e.seq <= cutSeq) continue
       if (e.type === 'tool/call' && isWriteToolCall(e.data.name)) {
         postBoundaryIds.add(e.data.callId)
       }
     }
     const { changed, skipped } = await fh.rewindToBoundary(postBoundaryIds)
     return { changed: changed.length, skipped }
-  }
-
-  /**
-   * 会话截断：先持久化后内存——truncateStored 失败时内存不动（状态一致、
-   * 可重试），成功后再截内存态（同步纯内存操作，不抛错）。
-   * 公开版 dsh-session 以 fork 派生代替内存截断，Session 无 truncate 能力
-   * 时 fails loud（rewind 的 convo/both 模式在无截断能力的宿主上不可用）。
-   * @param atSeq - 截断到的 seq（含）。
-   */
-  private async truncateSession(atSeq: number): Promise<void> {
-    if (this.activeSessionId === null) return
-    const persistence = this.ctx.reflect.get('sessionPersistence', false) as
-      | { truncateStored(id: unknown, atSeq: number): Promise<void> } | undefined
-    if (persistence !== undefined) {
-      await persistence.truncateStored(this.activeSessionId, atSeq)
-    }
-    const session = this.ctx.sessions.get(this.activeSessionId)
-    if (session === undefined) return
-    const truncate = (session as { truncate?: (atSeq: number) => void }).truncate
-    if (truncate === undefined) {
-      throw new Error('会话截断不可用：宿主 dsh-session 不支持 truncate（rewind 请改用 fork 派生）')
-    }
-    truncate.call(session, atSeq)
   }
 
   /**

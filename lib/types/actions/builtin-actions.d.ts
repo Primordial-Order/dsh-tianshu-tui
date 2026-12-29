@@ -2,13 +2,13 @@
  * actions/builtin-actions — 内置键位动作表（TuiApp.handleKey 原 if 链的动作化）。
  *
  * 每条动作对应原 handleKey 的一段分支，相位（phase）对齐原分支的相对位置：
- * - early（overlay 委派之前）：空 Enter 工具卡、shift_tab 三态循环、ctrl_n/s/q、
+ * - early（overlay 委派之前）：shift_tab 三态循环、ctrl_n/s/q、
  *   ctrl_p 命令面板、ctrl_. 快捷键面板、ctrl_f 历史搜索。
  * - main（阻塞上下文轮询之后）：esc 三连（打断 > 关 inspect > 双击 rewind 布防）、
  *   ctrl_c（打断/清空/双击退出）、ctrl_o 推理展开、editorKey 外部编辑器、
  *   ctrl_t 转向、ctrl_return 插队（cancel-and-send）、ctrl_v 粘贴。
- * - tail（slash 菜单与 inspect 上下文键之后）：空 Tab 命令菜单、Alt+Backspace
- *   删附件、↑↓ 排队取回/历史透传。
+ * - tail（overlay、阻塞上下文、slash 菜单与 inspect 之后）：空 Enter 工具卡、
+ *   空 Tab 命令菜单、Alt+Backspace 删附件、↑↓ 排队取回/历史透传。
  * approval 域（y/p/t/a/n/f/esc）只经 approval 阻塞上下文轮询，不参与常规 match。
  *
  * run 只经 ActionContext 触达 TuiApp（装配件在 ui/app.ts）；本模块不 import app。

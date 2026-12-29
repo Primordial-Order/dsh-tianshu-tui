@@ -4,7 +4,7 @@
  * 输入 adapter/sessions.ts 的 SessionSummary[] → 可恢复会话视图。
  * 不接管启动流程、不读 ctx——读取由装配层调 listSessions 后喂入。
  */
-import type { SessionId } from '@deepseek-ai/dsh-session';
+import type { SessionId, SessionOrigin } from '@deepseek-ai/dsh-session';
 import type { SessionSummary } from './adapter/sessions.js';
 import type { PickerItem } from './picker.js';
 /** 可恢复会话视图行（live = 当前进程内仍活跃）。 */
@@ -13,6 +13,8 @@ export interface RestorableSession {
     createdAt: number;
     cwd: string | undefined;
     parentSession: SessionId | undefined;
+    /** 会话来源分类（subagent / side / rewind；普通会话为 undefined）。 */
+    origin?: SessionOrigin | undefined;
     /** Agent preset id（创建值 + 切换值 fold；未记录时 undefined）。 */
     agentPreset: string | undefined;
     live: boolean;
@@ -77,6 +79,7 @@ export interface SessionPickerRow {
     id: string;
     createdAt: number;
     title: string;
+    origin?: SessionOrigin | undefined;
 }
 /**
  * 会话选择器条目：每组先不可选头（`今天 · N`），再会话行。

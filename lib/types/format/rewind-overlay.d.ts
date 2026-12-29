@@ -27,12 +27,21 @@ export type RewindMode = 'convo' | 'code' | 'both';
 /** 回退执行结果（装配方回填，渲染到完成阶段）。 */
 export interface RewindResult {
     filesChanged: number;
-    /** 截断到的 seq（convo/both 时）。 */
+    /** 保留到的最后事件 seq（-1 表示回退到空白起点；convo/both 时）。 */
     truncatedTo?: number;
+    /** 回退派生的目标新会话 id（0.4.0 fork-rewind 语义；convo/both 时）。 */
+    rewoundSessionId?: string;
+    /** 是否已将撤回的用户消息回填至输入框。 */
+    backfilled?: boolean;
     /** 因快照缺失未能回退的文件数（code/both 时；0 或缺省 = 无缺口）。 */
     filesSkipped?: number;
     /** 执行失败时的错误信息（filesChanged = -1）。 */
     error?: string;
+}
+/** 面板打开选项（宿主能力门控）。 */
+export interface RewindOverlayOptions {
+    /** 宿主是否装配 fs-snapshot；为 false 时 2/3（文件回退）置灰不可选。缺省 true。 */
+    fsSnapshotAvailable?: boolean;
 }
 /** 装配方在用户确认后执行回退；返回文件变更数。 */
 export type RewindExecutor = (mode: RewindMode, atSeq: number) => Promise<RewindResult>;
@@ -44,6 +53,7 @@ export declare class RewindOverlay implements OverlayRenderer {
     private selected;
     private mode;
     private result;
+    private fsSnapshotAvailable;
     private readonly theme;
     private executor;
     private readonly onSettled;
@@ -54,8 +64,9 @@ export declare class RewindOverlay implements OverlayRenderer {
      * 装配方提供检查点快照 + 执行回调；重复设置重置状态。
      * @param messages - 用户检查点快照（过滤后的 transcript 行）。
      * @param executor - 用户确认后执行回退的回调。
+     * @param options - 能力门控选项（如宿主是否提供 fs-snapshot）。
      */
-    setMessages(messages: readonly RewindableMessage[], executor: RewindExecutor): void;
+    setMessages(messages: readonly RewindableMessage[], executor: RewindExecutor, options?: RewindOverlayOptions): void;
     /**
      * 当前选中的 seq；无消息返回 -1。
      * @returns 选中消息的 seq，或 -1。
@@ -73,9 +84,10 @@ export declare class RewindOverlay implements OverlayRenderer {
     isListPhase(): boolean;
     /**
      * 键位路由（scroll-pager 范式收敛——Esc/Ctrl+C 关闭判定收进类内，装配方
-     * 只做 deactivate/rerender）：Ctrl+C 任意阶段 → close；list 阶段 ↑↓/jk
+     * 只做 deactivate/rerender）：executing 阶段吞掉全部键（含 Ctrl+C，防止
+     * 异步执行中途退出 alt-screen）；其余阶段 Ctrl+C → close；list 阶段 ↑↓/jk
      * 移动、Enter 进粒度选择、Esc → close；mode 阶段 1/2/3 执行、Esc 回 list；
-     * done 阶段任意键 → close；executing 吞掉全部键。
+     * done 阶段任意键 → close。
      * @param name - 按键名（up/down/return/escape/ctrl_c 等）。
      * @param char - 可打印字符（j/k 移动，1/2/3 选粒度）。
      * @returns close = 请求关闭（装配方 deactivate）；handled = 已消费。

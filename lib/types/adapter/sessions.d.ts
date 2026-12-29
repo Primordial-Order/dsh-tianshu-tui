@@ -12,7 +12,7 @@
  * @module @deepseek-ai/dsh-tianshu-tui/adapter/sessions
  */
 import type { Context } from '@deepseek-ai/cordis';
-import type { Session, SessionEvent, SessionId } from '@deepseek-ai/dsh-session';
+import type { Session, SessionEvent, SessionId, SessionOrigin } from '@deepseek-ai/dsh-session';
 import { SessionLogOffset } from '@deepseek-ai/dsh-session';
 /** One session row for the TUI session list. */
 export interface SessionSummary {
@@ -26,6 +26,8 @@ export interface SessionSummary {
     readonly cwd: string | undefined;
     /** The session this one was forked from, when known. */
     readonly parentSession: SessionId | undefined;
+    /** Coarse product classification (`subagent` / `side` / `rewind`), when recorded. */
+    readonly origin?: SessionOrigin | undefined;
     /**
      * Agent preset id in effect for the session (header 创建值 + 日志切换值 fold；
      * 持久化会话无事件日志时回落 header 值）。null = 未记录（host 未装配 preset）。
@@ -65,6 +67,21 @@ export declare function getSession(ctx: Context, id: SessionId): Session | undef
  * @returns 可直接交给 agents.create 的 seed。
  */
 export declare function liveForkSeed(events: readonly SessionEvent[]): readonly SessionEvent[];
+/**
+ * 计算 rewind 检查点对应的安全回退切点 seq（撤回选中 `user/message` 及其之后）。
+ *
+ * - 若该条消息是所属回合的首条用户消息（`turn/start` 与其之间无更早消息/步骤），
+ *   切点落在 `turn/start` 之前一个事件（无前置事件则返回 -1，表示从空白起点派生），
+ *   使子会话天然停在完整已闭合回合边界，避免残留空 `turn/start` 或合成 `forked` 闭合事件。
+ * - 若该条消息是回合中途追加的 steer/注入消息（同回合已有更早消息或 `step/start`），
+ *   切点落在该条消息本身之前一个事件（由宿主 `buildForkSeed` 自动闭合该回合）。
+ * - 若该条消息不在任何 turn 内，切点落在该条消息之前一个事件（无前置事件则返回 -1）。
+ *
+ * @param events - 源会话事件日志。
+ * @param checkpointSeq - 用户选中的检查点事件 seq。
+ * @returns 保留前缀的最后一条事件 seq；-1 表示不继承任何事件（建空子会话）。
+ */
+export declare function resolveRewindCutSeq(events: readonly SessionEvent[], checkpointSeq: number): number;
 /**
  * 组装分叉会话参数（seed + 血缘 meta）。0.4.0 起空日志走 agents.create，
  * 非空日志走 parent.readonlyView().fork + agents.createFromData（由宿主标记 isSeeded）。

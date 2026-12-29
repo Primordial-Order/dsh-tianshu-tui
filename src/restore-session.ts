@@ -4,7 +4,7 @@
  * 输入 adapter/sessions.ts 的 SessionSummary[] → 可恢复会话视图。
  * 不接管启动流程、不读 ctx——读取由装配层调 listSessions 后喂入。
  */
-import type { SessionId } from '@deepseek-ai/dsh-session'
+import type { SessionId, SessionOrigin } from '@deepseek-ai/dsh-session'
 import type { SessionSummary } from './adapter/sessions.js'
 import type { PickerItem } from './picker.js'
 import { shortSessionLabel } from './session-label.js'
@@ -15,6 +15,8 @@ export interface RestorableSession {
   createdAt: number
   cwd: string | undefined
   parentSession: SessionId | undefined
+  /** 会话来源分类（subagent / side / rewind；普通会话为 undefined）。 */
+  origin?: SessionOrigin | undefined
   /** Agent preset id（创建值 + 切换值 fold；未记录时 undefined）。 */
   agentPreset: string | undefined
   live: boolean
@@ -46,6 +48,7 @@ export function projectRestorableSessions(
     createdAt: s.createdAt,
     cwd: s.cwd,
     parentSession: s.parentSession,
+    ...(s.origin !== undefined ? { origin: s.origin } : {}),
     agentPreset: s.agentPreset,
     live: liveIds !== undefined && liveIds.has(s.id),
   }))
@@ -106,7 +109,10 @@ export function formatRestorableSessions(
     const base = basename(r.cwd)
     if (base !== undefined) parts.push(base)
     parts.push(`#${shortId(r.id)}`)
-    if (!r.live && r.parentSession !== undefined) parts.push(`fork #${shortId(r.parentSession)}`)
+    if (!r.live && r.parentSession !== undefined) {
+      const tag = r.origin === 'rewind' ? 'rewind' : 'fork'
+      parts.push(`${tag} #${shortId(r.parentSession)}`)
+    }
     // agent preset 标注（恢复语义：preset 决定会话工具面，恢复时需知情）。
     if (r.agentPreset !== undefined && r.agentPreset !== '') parts.push(`preset:${r.agentPreset}`)
     return parts.join(' · ')
@@ -186,6 +192,7 @@ export interface SessionPickerRow {
   id: string
   createdAt: number
   title: string
+  origin?: SessionOrigin | undefined
 }
 
 /**
@@ -207,8 +214,9 @@ export function buildSessionPickerItems(
     for (const row of bucket.items) {
       const current = row.id === opts.activeId
       if (current) selectedIndex = items.length
+      const title = row.origin === 'rewind' ? `⟲ ${row.title}` : row.title
       items.push({
-        label: `#${shortSessionLabel(row.id)} · ${row.title} · ${formatSessionAge(row.createdAt, opts.now)}`,
+        label: `#${shortSessionLabel(row.id)} · ${title} · ${formatSessionAge(row.createdAt, opts.now)}`,
         value: row.id,
         current,
       })

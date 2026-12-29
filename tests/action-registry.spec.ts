@@ -584,3 +584,14 @@ describe('阻塞键上下文（BlockingKeyContext 轮询契约）', () => {
     expect(typing.handleKey(key('unknown', 'j'))).toBe(false)
   })
 })
+
+describe('tool.toggle-latest 相位回归 — 不在 early 劫持 overlay/阻塞态 Enter', () => {
+  it('空输入 + 有 pending 工具卡时，early 相位不命中 return，仅 tail 相位命中', () => {
+    const { registry, ctx, calls } = makeCtx({ inputEmpty: true, pendingTool: true })
+    expect(registry.match(key('return'), ctx, { phase: 'early' })).toBeNull()
+    const hit = registry.match(key('return'), ctx, { phase: 'tail' })
+    expect(hit?.id).toBe('tool.toggle-latest')
+    hit?.run(ctx, key('return'))
+    expect(calls.toggleLatestToolCard).toHaveBeenCalledTimes(1)
+  })
+})

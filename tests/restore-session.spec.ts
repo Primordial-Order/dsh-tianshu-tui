@@ -267,6 +267,26 @@ describe('buildSessionPickerItems', () => {
     expect(selectedIndex).toBe(3)
     expect(items[selectedIndex]?.header).not.toBe(true)
   })
+
+  it('origin === rewind 的会话在选择器中带 ⟲ 标识，在可恢复列表中标为 rewind #父短id', () => {
+    const rows = [
+      { id: 'session-rewound-1', createdAt: localNoon(NOW, 0), title: '修复回退', origin: 'rewind' as const },
+    ]
+    const { items } = buildSessionPickerItems(rows, { now: NOW })
+    expect(items[1]?.label).toContain('⟲ 修复回退')
+
+    const restorable = projectRestorableSessions([{
+      id: 'session-rewound-1' as never,
+      version: 4,
+      createdAt: localNoon(NOW, 0),
+      cwd: '/w',
+      parentSession: 'session-parent-1' as never,
+      origin: 'rewind',
+      agentPreset: 'standard',
+    }])
+    const formatted = formatRestorableSessions(restorable, { now: NOW })
+    expect(formatted[0]).toContain('rewind #parent-1')
+  })
 })
 
 describe('formatSessionListLines', () => {

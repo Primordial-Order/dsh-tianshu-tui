@@ -65,8 +65,8 @@ describe('RewindOverlay 状态机', () => {
     expect(ov.selectedSeq()).toBe(3)
     ov.handleKey('return', '')
     const rows = ov.render(80, 20)
-    expect(rows.some(r => r.includes('回退到 seq 3'))).toBe(true)
-    expect(rows.some(r => r.includes('1. 只截断会话'))).toBe(true)
+    expect(rows.some(r => r.includes('回退到 seq 3 之前'))).toBe(true)
+    expect(rows.some(r => r.includes('1. 只回退会话'))).toBe(true)
   })
 
   it('mode 阶段：数字键选粒度并执行，done 阶段渲染结果', async () => {
@@ -80,6 +80,59 @@ describe('RewindOverlay 状态机', () => {
     await new Promise(resolve => setImmediate(resolve))
     const rows = ov.render(80, 20)
     expect(rows.some(r => r.includes('回退完成：2 个文件，会话截断到 seq 3'))).toBe(true)
+  })
+
+  it('done 阶段：fork-rewind 结果渲染新会话短 id、切点与输入框回填提示', async () => {
+    const executor = vi.fn(async () => ({
+      filesChanged: 0,
+      truncatedTo: 4,
+      rewoundSessionId: 'session-abcd1234-5678-90ef',
+      backfilled: true,
+    }))
+    const ov = new RewindOverlay()
+    ov.setMessages(MESSAGES, executor)
+    ov.handleKey('return', '')
+    ov.handleKey('', '1')
+    await new Promise(resolve => setImmediate(resolve))
+    const plain = ov.render(100, 20).map(r => r.replace(/\x1B\[[0-9;]*[a-zA-Z]/g, ''))
+    expect(plain.some(r => r.includes('回退完成：已切换到新会话 #abcd1234（保留至 seq 4）（原消息已回填至输入框）'))).toBe(true)
+
+    const emptyExecutor = vi.fn(async () => ({
+      filesChanged: 0,
+      truncatedTo: -1,
+      rewoundSessionId: 'session-ef998877-0000',
+      backfilled: true,
+    }))
+    const ov2 = new RewindOverlay()
+    ov2.setMessages(MESSAGES, emptyExecutor)
+    ov2.handleKey('return', '')
+    ov2.handleKey('', '1')
+    await new Promise(resolve => setImmediate(resolve))
+    const plain2 = ov2.render(100, 20).map(r => r.replace(/\x1B\[[0-9;]*[a-zA-Z]/g, ''))
+    expect(plain2.some(r => r.includes('已切换到新会话 #ef998877（从空白起点开始）'))).toBe(true)
+  })
+
+  it('fsSnapshotAvailable=false：选项 2/3 置灰标注不可用且按键不触发 executor', async () => {
+    const executor = vi.fn(async () => ({ filesChanged: 0, truncatedTo: -1, rewoundSessionId: 'session-12345678' }))
+    const ov = new RewindOverlay()
+    ov.setMessages(MESSAGES, executor, { fsSnapshotAvailable: false })
+    ov.handleKey('return', '')
+    const plain = ov.render(100, 20).map(r => r.replace(/\x1B\[[0-9;]*[a-zA-Z]/g, ''))
+    expect(plain.some(r => r.includes('2. 只回退文件（保留会话）（不可用：当前宿主未装配文件快照）'))).toBe(true)
+    expect(plain.some(r => r.includes('3. 会话 + 文件都回退（不可用：当前宿主未装配文件快照）'))).toBe(true)
+    expect(plain.some(r => r.includes('1 确认'))).toBe(true)
+
+    // 按 2 / 3 应被拦截，不进入执行也不调 executor
+    expect(ov.handleKey('', '2')).toBe('handled')
+    expect(ov.handleKey('', '3')).toBe('handled')
+    await new Promise(resolve => setImmediate(resolve))
+    expect(executor).not.toHaveBeenCalled()
+
+    // 按 1 正常执行 convo 回退
+    expect(ov.handleKey('', '1')).toBe('handled')
+    await new Promise(resolve => setImmediate(resolve))
+    expect(executor).toHaveBeenCalledTimes(1)
+    expect(executor).toHaveBeenCalledWith('convo', 7)
   })
 
   it('mode 阶段：executor 抛错 → done 渲染失败信息', async () => {
@@ -155,11 +208,11 @@ describe('RewindOverlay 状态机', () => {
     const ov = new RewindOverlay()
     ov.setMessages(MESSAGES, vi.fn())
     ov.handleKey('return', '')
-    expect(ov.render(80, 20).some(r => r.includes('只截断会话'))).toBe(true)
+    expect(ov.render(80, 20).some(r => r.includes('只回退会话'))).toBe(true)
     expect(ov.handleKey('escape', '')).toBe('handled')
     const after = ov.render(80, 20).map(r => r.replace(/\x1B\[[0-9;]*[a-zA-Z]/g, ''))
     expect(after.some(r => r.includes('hello'))).toBe(true)
-    expect(after.some(r => r.includes('只截断会话'))).toBe(false)
+    expect(after.some(r => r.includes('只回退会话'))).toBe(false)
     expect(after.some(r => r.includes('选检查点'))).toBe(true)
     expect(ov.handleKey('escape', '')).toBe('close')
   })
@@ -190,5 +243,22 @@ describe('RewindOverlay 状态机', () => {
     expect(ov.selectedSeq()).toBe(-1)
     expect(ov.handleKey('return', '')).toBe('handled') // 无选中 → 不进入 mode
     expect(ov.render(80, 20)[1]).toContain('↑↓')
+  })
+
+  it('executing 阶段吞掉 Ctrl+C 与 Esc，防止异步回退中途退出 alt-screen', async () => {
+    let release!: () => void
+    const executor = vi.fn(() => new Promise<{ filesChanged: number }>((resolve) => {
+      release = () => { resolve({ filesChanged: 0 }) }
+    }))
+    const ov = new RewindOverlay()
+    ov.setMessages(MESSAGES, executor)
+    ov.handleKey('return', '')
+    ov.handleKey('', '1')
+    expect(ov.handleKey('ctrl_c', '')).toBe('handled')
+    expect(ov.handleKey('escape', '')).toBe('handled')
+    release()
+    await new Promise(resolve => setImmediate(resolve))
+    expect(ov.isDone()).toBe(true)
+    expect(ov.handleKey('ctrl_c', '')).toBe('close')
   })
 })

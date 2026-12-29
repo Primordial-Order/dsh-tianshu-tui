@@ -15,7 +15,7 @@
 import { rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
-import type { Session, SessionEvent, SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
+import type { Session, SessionEvent, SessionHeader, SessionId, SessionOrigin } from '@deepseek-ai/dsh-session'
 import { SessionLogOffset } from '@deepseek-ai/dsh-session'
 import { resolvePresetId } from '../preset-surface.js'
 import { EMPTY_TITLE, sessionTitleFor } from './session-title.js'
@@ -101,6 +101,8 @@ export interface SessionSummary {
   readonly cwd: string | undefined
   /** The session this one was forked from, when known. */
   readonly parentSession: SessionId | undefined
+  /** Coarse product classification (`subagent` / `side` / `rewind`), when recorded. */
+  readonly origin?: SessionOrigin | undefined
   /**
    * Agent preset id in effect for the session (header 创建值 + 日志切换值 fold；
    * 持久化会话无事件日志时回落 header 值）。null = 未记录（host 未装配 preset）。
@@ -115,6 +117,7 @@ function toSummary(header: Session['header']): SessionSummary {
     createdAt: header.createdAt,
     cwd: header.cwd,
     parentSession: header.parentSession,
+    ...(header.origin !== undefined ? { origin: header.origin } : {}),
     agentPreset: header.agentPreset,
   }
   return summary
@@ -182,6 +185,47 @@ export function liveForkSeed(events: readonly SessionEvent[]): readonly SessionE
   }
   if (open) throw new Error('当前会话回合未结束，无法分叉')
   return events
+}
+
+/**
+ * 计算 rewind 检查点对应的安全回退切点 seq（撤回选中 `user/message` 及其之后）。
+ *
+ * - 若该条消息是所属回合的首条用户消息（`turn/start` 与其之间无更早消息/步骤），
+ *   切点落在 `turn/start` 之前一个事件（无前置事件则返回 -1，表示从空白起点派生），
+ *   使子会话天然停在完整已闭合回合边界，避免残留空 `turn/start` 或合成 `forked` 闭合事件。
+ * - 若该条消息是回合中途追加的 steer/注入消息（同回合已有更早消息或 `step/start`），
+ *   切点落在该条消息本身之前一个事件（由宿主 `buildForkSeed` 自动闭合该回合）。
+ * - 若该条消息不在任何 turn 内，切点落在该条消息之前一个事件（无前置事件则返回 -1）。
+ *
+ * @param events - 源会话事件日志。
+ * @param checkpointSeq - 用户选中的检查点事件 seq。
+ * @returns 保留前缀的最后一条事件 seq；-1 表示不继承任何事件（建空子会话）。
+ */
+export function resolveRewindCutSeq(
+  events: readonly SessionEvent[],
+  checkpointSeq: number,
+): number {
+  const targetIdx = events.findIndex(event => event.seq === checkpointSeq)
+  if (targetIdx < 0) {
+    throw new Error(`找不到回退检查点 seq ${checkpointSeq}`)
+  }
+  let turnStartIdx = -1
+  let hasPriorTurnContent = false
+  for (let i = targetIdx - 1; i >= 0; i--) {
+    const event = events[i]
+    if (event === undefined) continue
+    if (event.type === 'turn/end') break
+    if (event.type === 'turn/start') {
+      turnStartIdx = i
+      break
+    }
+    if (event.type === 'user/message' || event.type === 'assistant/message' || event.type === 'step/start') {
+      hasPriorTurnContent = true
+    }
+  }
+  const cutIdx = turnStartIdx >= 0 && !hasPriorTurnContent ? turnStartIdx - 1 : targetIdx - 1
+  if (cutIdx < 0) return -1
+  return events[cutIdx]!.seq
 }
 
 /**

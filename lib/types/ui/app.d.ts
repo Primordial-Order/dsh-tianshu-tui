@@ -496,8 +496,10 @@ export declare class TuiApp {
     }): Promise<SessionId>;
     /**
      * C3 项 3：打开 rewind overlay（/rewind）。检查点 = transcript 里真人用户
-     * 说过的非空 `user/message`；执行回调做「文件回退 + 会话截断 + 持久化截断」。
-     * @returns 是否已打开（无活跃会话或无可回退用户消息时 false）。
+     * 说过的非空 `user/message`；执行回调基于宿主 0.4.0 原生 fork-rewind 契约
+     * 派生 `origin: 'rewind'` 新会话并回填撤回消息（可选文件回退按宿主
+     * `fsSnapshot` 装配能力门控）。
+     * @returns 是否已打开（无活跃会话、运行中或无可回退用户消息时 false）。
      */
     rewindSession(): boolean;
     /**
@@ -548,25 +550,10 @@ export declare class TuiApp {
     private openEffortPicker;
     /** #31：打开会话选择器（今天/昨天/本周/更早分组；当前 ● 高亮）。 */
     private openSessionPicker;
-    /**
-     * C3 项 3：执行回退。mode 决定范围：
-     * - convo：仅截断会话（内存 + 持久化）
-     * - code：仅文件回退（FileHistory.rewindToBoundary）
-     * - both：两者
-     * 持久化失败向上抛（RewindOverlay 显示错误）；文件快照缺失计入 filesSkipped。
-     * @returns 文件变更数/缺口数与截断 seq。
-     */
+    /** C3 项 3：执行回退（convo 派生 origin:'rewind' 子会话并回填消息；code/both 经 fs-snapshot 恢复文件）。 */
     private executeRewind;
-    /** 文件回退：收集 atSeq 之后的写工具 callId，经 fs-snapshot FileHistory 恢复。 */
+    /** 文件回退：收集 cutSeq 之后的写工具 callId，经 fs-snapshot FileHistory 恢复。 */
     private rewindFiles;
-    /**
-     * 会话截断：先持久化后内存——truncateStored 失败时内存不动（状态一致、
-     * 可重试），成功后再截内存态（同步纯内存操作，不抛错）。
-     * 公开版 dsh-session 以 fork 派生代替内存截断，Session 无 truncate 能力
-     * 时 fails loud（rewind 的 convo/both 模式在无截断能力的宿主上不可用）。
-     * @param atSeq - 截断到的 seq（含）。
-     */
-    private truncateSession;
     /**
      * 切换到既有会话：registry 有 live agent 直接复用其模型面；否则 resume 并持有 handle。
      * agentOptions 只提供无持久化选择时的 fallback；AgentModel 自动恢复 pending/lastUsed，

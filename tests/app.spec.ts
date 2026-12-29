@@ -92,6 +92,7 @@ interface MockCtx {
   }
   agents: {
     create: ReturnType<typeof vi.fn>
+    createFromData: ReturnType<typeof vi.fn>
     resume: ReturnType<typeof vi.fn>
     get: ReturnType<typeof vi.fn>
   }
@@ -129,6 +130,7 @@ function makeCtx(): Context & MockCtx {
     },
     agents: {
       create: vi.fn(),
+      createFromData: vi.fn(),
       resume: vi.fn(),
       get: vi.fn(),
     },
@@ -4243,6 +4245,225 @@ describe('TuiApp forkSession（A3 会话分叉）', () => {
     expect(ctx.sessions.fork).not.toHaveBeenCalled()
     expect(child.followup).toHaveBeenCalledTimes(1)
     expect(firstCallText(child.followup)).toBe('探索另一种方案')
+    await app.dispose()
+  })
+})
+
+describe('TuiApp rewindSession（0.4.0 fork-rewind 集成）', () => {
+  it('宿主 0.4.0 无 truncateStored / truncate 时通过 readonlyView().fork 派生新会话并回填撤回消息', async () => {
+    const ctx = makeCtx()
+    // 模拟真实 0.4.0 sessionPersistence（严格 append-only，无 truncateStored）
+    ctx.reflect.get.mockImplementation((name: string) => {
+      if (name === 'sessionPersistence') {
+        return {
+          list: vi.fn(async () => []),
+          open: vi.fn(),
+          flush: vi.fn(async () => {}),
+        }
+      }
+      return undefined
+    })
+
+    const parent = makeAgent('parent-rw')
+    const parentHandle = makeHandle(parent)
+    const child = makeAgent('child-rw')
+    const childHandle = makeHandle(child)
+
+    const forkData = { header: { id: 'child-rw', origin: 'rewind' } }
+    const forkSpy = vi.fn(async (_id: SessionId, _opts: unknown) => forkData)
+    let childSessionId: SessionId | null = null
+
+    const parentEvents = [
+      { seq: 0, time: 1000, type: 'turn/start', data: { turn: 1 } },
+      { seq: 1, time: 1001, type: 'user/message', data: { id: 'm1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '第一句' }] } },
+      { seq: 2, time: 1002, type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+      { seq: 3, time: 2000, type: 'turn/start', data: { turn: 2 } },
+      { seq: 4, time: 2001, type: 'user/message', data: { id: 'm2', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '要撤回的第二句' }] } },
+      { seq: 5, time: 2002, type: 'turn/end', data: { turn: 2, reason: { kind: 'completed' } } },
+    ]
+    Object.assign(parent.session, {
+      events: parentEvents,
+      readonlyView: () => ({ fork: forkSpy }),
+    })
+
+    ctx.agents.create.mockResolvedValueOnce(parentHandle)
+    ctx.agents.createFromData.mockImplementation(async () => {
+      const assignedId = forkSpy.mock.calls[0]?.[0]
+      if (assignedId === undefined) throw new Error('fork not called')
+      childSessionId = assignedId
+      ;(child.session as { id: SessionId }).id = assignedId
+      Object.assign(child.session, { events: parentEvents.slice(0, 3) })
+      return childHandle
+    })
+    ctx.sessions.get.mockImplementation((id: SessionId) => {
+      if (childSessionId !== null && id === childSessionId) return child.session
+      return parent.session
+    })
+
+    const stdin = makeStdin()
+    const stdout = makeStdout()
+    const app = new TuiApp({ ctx, stdout, stdin })
+    await app.attach()
+    const parentId = app.sessionId!
+    ;(parent.session as { id: SessionId }).id = parentId
+
+    expect(app.rewindSession()).toBe(true)
+    // list 默认选中最后一条（seq 4「要撤回的第二句」）→ Enter 进入 mode → 按 1 执行 convo 回退
+    stdin.emit('data', '\r')
+    await new Promise(resolve => setTimeout(resolve, 20))
+    // 宿主无 fsSnapshot：按 2 应被拦截，不触发失败
+    stdin.emit('data', '2')
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(forkSpy).not.toHaveBeenCalled()
+
+    stdin.emit('data', '1')
+    await new Promise(resolve => setTimeout(resolve, 50))
+
+    expect(forkSpy).toHaveBeenCalledTimes(1)
+    expect(forkSpy).toHaveBeenCalledWith(childSessionId, {
+      at: 2,
+      meta: { cwd: process.cwd(), parentSession: parentId, origin: 'rewind' },
+    })
+    expect(ctx.agents.createFromData).toHaveBeenCalledTimes(1)
+    expect(app.sessionId).toBe(childSessionId)
+    expect(app.sessionId).not.toBe(parentId)
+
+    const overlayOutput = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
+    expect(overlayOutput).not.toContain('truncateStored is not a function')
+    expect(overlayOutput).toContain('回退完成：已切换到新会话')
+    expect(overlayOutput).toContain('原消息已回填至输入框')
+
+    // 任意键关闭完成页 → 主屏补写分隔行，且输入框已回填被撤回的第二句
+    stdin.emit('data', ' ')
+    await new Promise(resolve => setTimeout(resolve, 30))
+    const afterClose = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
+    expect(afterClose).toContain('已回退并切换到会话')
+    expect(afterClose).toContain('要撤回的第二句')
+
+    await app.dispose()
+  })
+
+  it('撤回首条用户消息（cutSeq === -1）→ 走 agents.create 建空白 rewind 子会话并回填原文', async () => {
+    const ctx = makeCtx()
+    const parent = makeAgent('parent-first')
+    const parentHandle = makeHandle(parent)
+    const child = makeAgent('child-first')
+    const childHandle = makeHandle(child)
+    let childSessionId: SessionId | null = null
+
+    const parentEvents = [
+      { seq: 0, time: 1000, type: 'turn/start', data: { turn: 1 } },
+      { seq: 1, time: 1001, type: 'user/message', data: { id: 'm1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '唯一的一句' }] } },
+      { seq: 2, time: 1002, type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ]
+    Object.assign(parent.session, { events: parentEvents })
+
+    ctx.agents.create
+      .mockResolvedValueOnce(parentHandle)
+      .mockImplementationOnce(async (opts: { sessionId: SessionId }) => {
+        childSessionId = opts.sessionId
+        ;(child.session as { id: SessionId }).id = opts.sessionId
+        return childHandle
+      })
+    ctx.sessions.get.mockImplementation((id: SessionId) => {
+      if (childSessionId !== null && id === childSessionId) return child.session
+      return parent.session
+    })
+
+    const stdin = makeStdin()
+    const stdout = makeStdout()
+    const app = new TuiApp({ ctx, stdout, stdin })
+    await app.attach()
+    const parentId = app.sessionId!
+    ;(parent.session as { id: SessionId }).id = parentId
+
+    expect(app.rewindSession()).toBe(true)
+    stdin.emit('data', '\r')
+    await new Promise(resolve => setTimeout(resolve, 20))
+    stdin.emit('data', '1')
+    await new Promise(resolve => setTimeout(resolve, 50))
+
+    expect(ctx.agents.createFromData).not.toHaveBeenCalled()
+    expect(ctx.agents.create).toHaveBeenLastCalledWith(expect.objectContaining({
+      sessionId: childSessionId,
+      meta: { cwd: process.cwd(), parentSession: parentId, origin: 'rewind' },
+    }))
+    expect(app.sessionId).toBe(childSessionId)
+    const out = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
+    expect(out).toContain('从空白起点开始')
+    await app.dispose()
+  })
+
+  it('both 模式文件回退失败 → 释放刚创建的子句柄、停留在原会话并显示错误', async () => {
+    const ctx = makeCtx()
+    const parent = makeAgent('parent-both-fail')
+    const parentHandle = makeHandle(parent)
+    const child = makeAgent('child-both-fail')
+    const childDispose = vi.fn(async () => {})
+    const childHandle = makeHandle(child, childDispose)
+
+    const parentEvents = [
+      { seq: 0, time: 1000, type: 'turn/start', data: { turn: 1 } },
+      { seq: 1, time: 1001, type: 'user/message', data: { id: 'm1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '改文件' }] } },
+      { seq: 2, time: 1002, type: 'tool/call', data: { callId: 'c1', name: 'write', arguments: '{}', turn: 1, step: 1 } },
+      { seq: 3, time: 1003, type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } },
+    ]
+    Object.assign(parent.session, { events: parentEvents })
+
+    const histories = new Map<string, { rewindToBoundary: ReturnType<typeof vi.fn> }>()
+    ctx.reflect.get.mockImplementation((name: string) => {
+      if (name === 'fsSnapshot.histories') return histories
+      return undefined
+    })
+    ctx.agents.create
+      .mockResolvedValueOnce(parentHandle)
+      .mockResolvedValueOnce(childHandle)
+    ctx.sessions.get.mockReturnValue(parent.session)
+
+    const stdin = makeStdin()
+    const stdout = makeStdout()
+    const app = new TuiApp({ ctx, stdout, stdin })
+    await app.attach()
+    const parentId = app.sessionId!
+    ;(parent.session as { id: SessionId }).id = parentId
+    histories.set(parentId, {
+      rewindToBoundary: vi.fn(async () => { throw new Error('disk full') }),
+    })
+
+    expect(app.rewindSession()).toBe(true)
+    stdin.emit('data', '\r')
+    await new Promise(resolve => setTimeout(resolve, 20))
+    stdin.emit('data', '3')
+    await new Promise(resolve => setTimeout(resolve, 50))
+
+    const out = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
+    expect(out).toContain('回退失败：disk full')
+    expect(childDispose).toHaveBeenCalledTimes(1)
+    expect(app.sessionId).toBe(parentId)
+    await app.dispose()
+  })
+
+  it('运行中回合调用 rewindSession → 回显警告并拒绝打开面板', async () => {
+    const ctx = makeCtx()
+    const agent = makeAgent('running-rw')
+    ctx.agents.create.mockResolvedValue(makeHandle(agent))
+    ctx.sessions.get.mockReturnValue(agent.session)
+
+    const stdin = makeStdin()
+    const stdout = makeStdout()
+    const app = new TuiApp({ ctx, stdout, stdin })
+    await app.attach()
+    const id = app.sessionId!
+    ;(agent.session as { id: SessionId }).id = id
+    emitTranscriptUser(sessionEventBus(ctx), id, 1, 'hi')
+    const statusHandlers = (ctx.on as ReturnType<typeof vi.fn>).mock.calls
+      .filter((call: unknown[]) => call[0] === 'agent/status')
+      .map(call => call[1] as (payload: { agent: { id: SessionId }; status: string }) => void)
+    for (const handler of statusHandlers) handler({ agent: { id }, status: 'running' })
+
+    expect(app.rewindSession()).toBe(false)
+    const out = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
+    expect(out).toContain('当前回合正在运行')
     await app.dispose()
   })
 })

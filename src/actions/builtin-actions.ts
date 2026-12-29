@@ -2,13 +2,13 @@
  * actions/builtin-actions — 内置键位动作表（TuiApp.handleKey 原 if 链的动作化）。
  *
  * 每条动作对应原 handleKey 的一段分支，相位（phase）对齐原分支的相对位置：
- * - early（overlay 委派之前）：空 Enter 工具卡、shift_tab 三态循环、ctrl_n/s/q、
+ * - early（overlay 委派之前）：shift_tab 三态循环、ctrl_n/s/q、
  *   ctrl_p 命令面板、ctrl_. 快捷键面板、ctrl_f 历史搜索。
  * - main（阻塞上下文轮询之后）：esc 三连（打断 > 关 inspect > 双击 rewind 布防）、
  *   ctrl_c（打断/清空/双击退出）、ctrl_o 推理展开、editorKey 外部编辑器、
  *   ctrl_t 转向、ctrl_return 插队（cancel-and-send）、ctrl_v 粘贴。
- * - tail（slash 菜单与 inspect 上下文键之后）：空 Tab 命令菜单、Alt+Backspace
- *   删附件、↑↓ 排队取回/历史透传。
+ * - tail（overlay、阻塞上下文、slash 菜单与 inspect 之后）：空 Enter 工具卡、
+ *   空 Tab 命令菜单、Alt+Backspace 删附件、↑↓ 排队取回/历史透传。
  * approval 域（y/p/t/a/n/f/esc）只经 approval 阻塞上下文轮询，不参与常规 match。
  *
  * run 只经 ActionContext 触达 TuiApp（装配件在 ui/app.ts）；本模块不 import app。
@@ -35,18 +35,6 @@ export interface BuiltinActionsOptions {
 export function createBuiltinActions(options: BuiltinActionsOptions): KeyAction[] {
   return [
     // ── early：overlay 委派之前（原分支位置保持——面板打开时这些键仍先生效） ──
-    {
-      // A5：空输入 Enter 切换最后一张进行中工具卡的展开/收起（非空时 Enter 是
-      // 提交路径，不劫持；无进行中工具卡不消费，落给后续路由）。
-      id: 'tool.toggle-latest',
-      keys: [{ name: 'return' }],
-      when: ctx => ctx.inputEmpty() && ctx.hasPendingToolCard(),
-      phase: 'early',
-      category: '工具',
-      hint: '展开/收起最新工具卡',
-      keymapHidden: true,
-      run: ctx => { ctx.toggleLatestToolCard() },
-    },
     {
       // C3 项 4：Shift+Tab 三态循环（Normal → Plan → Always-Approve → Normal）。
       id: 'mode.cycle',
@@ -275,7 +263,20 @@ export function createBuiltinActions(options: BuiltinActionsOptions): KeyAction[
       run: ctx => { ctx.pasteClipboard() },
     },
 
-    // ── tail：slash 菜单与 inspect 上下文键之后 ──
+    // ── tail：overlay / 阻塞上下文 / slash 菜单 / inspect 之后、InputLine 之前 ──
+    {
+      // A5：空输入 Enter 切换最后一张进行中工具卡的展开/收起。放 tail 而非 early：
+      // 工具卡挂起期间（等待审批/提问或打开 rewind/picker 等 overlay 时）不劫持
+      // overlay 与阻塞态的 Enter；主屏无阻塞态时仍早于 InputLine 命中。
+      id: 'tool.toggle-latest',
+      keys: [{ name: 'return' }],
+      when: ctx => ctx.inputEmpty() && ctx.hasPendingToolCard(),
+      phase: 'tail',
+      category: '工具',
+      hint: '展开/收起最新工具卡',
+      keymapHidden: true,
+      run: ctx => { ctx.toggleLatestToolCard() },
+    },
     {
       // 空输入框 Tab → 命令菜单（palette execute 模式，#31 参考 Claude Code）。
       // 非空 Tab 走 @ 补全（InputLine onTabComplete）；slash 菜单打开时 Tab 已被

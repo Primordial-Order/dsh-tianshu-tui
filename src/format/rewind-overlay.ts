@@ -17,6 +17,7 @@ import { getTheme } from '../theme.js'
 import { truncateToDisplayWidth } from '../width.js'
 import { formatElapsedHuman } from './spinner-status.js'
 import type { TranscriptMessage } from '../adapter/transcript.js'
+import { shortSessionLabel } from '../session-label.js'
 
 /** rewind 可回退的消息最小形状（transcript.view.messages 满足它）。 */
 export interface RewindableMessage {
@@ -35,19 +36,29 @@ export type RewindMode = 'convo' | 'code' | 'both'
 /** 回退执行结果（装配方回填，渲染到完成阶段）。 */
 export interface RewindResult {
   filesChanged: number
-  /** 截断到的 seq（convo/both 时）。 */
+  /** 保留到的最后事件 seq（-1 表示回退到空白起点；convo/both 时）。 */
   truncatedTo?: number
+  /** 回退派生的目标新会话 id（0.4.0 fork-rewind 语义；convo/both 时）。 */
+  rewoundSessionId?: string
+  /** 是否已将撤回的用户消息回填至输入框。 */
+  backfilled?: boolean
   /** 因快照缺失未能回退的文件数（code/both 时；0 或缺省 = 无缺口）。 */
   filesSkipped?: number
   /** 执行失败时的错误信息（filesChanged = -1）。 */
   error?: string
 }
 
+/** 面板打开选项（宿主能力门控）。 */
+export interface RewindOverlayOptions {
+  /** 宿主是否装配 fs-snapshot；为 false 时 2/3（文件回退）置灰不可选。缺省 true。 */
+  fsSnapshotAvailable?: boolean
+}
+
 /** 装配方在用户确认后执行回退；返回文件变更数。 */
 export type RewindExecutor = (mode: RewindMode, atSeq: number) => Promise<RewindResult>
 
 const MODE_LABELS: Record<RewindMode, string> = {
-  convo: '只截断会话（保留文件）',
+  convo: '只回退会话（派生新会话并回填消息，保留文件）',
   code: '只回退文件（保留会话）',
   both: '会话 + 文件都回退',
 }
@@ -66,6 +77,7 @@ export class RewindOverlay implements OverlayRenderer {
   private selected = 0
   private mode: RewindMode | null = null
   private result: RewindResult | null = null
+  private fsSnapshotAvailable = true
   private readonly theme: RivetTheme
   private executor: RewindExecutor | null = null
   private readonly onSettled: (() => void) | null
@@ -79,10 +91,16 @@ export class RewindOverlay implements OverlayRenderer {
    * 装配方提供检查点快照 + 执行回调；重复设置重置状态。
    * @param messages - 用户检查点快照（过滤后的 transcript 行）。
    * @param executor - 用户确认后执行回退的回调。
+   * @param options - 能力门控选项（如宿主是否提供 fs-snapshot）。
    */
-  setMessages(messages: readonly RewindableMessage[], executor: RewindExecutor): void {
+  setMessages(
+    messages: readonly RewindableMessage[],
+    executor: RewindExecutor,
+    options?: RewindOverlayOptions,
+  ): void {
     this.messages = messages
     this.executor = executor
+    this.fsSnapshotAvailable = options?.fsSnapshotAvailable ?? true
     this.phase = 'list'
     this.selected = Math.max(0, messages.length - 1) // 默认选最后（最近的）消息
     this.mode = null
@@ -116,14 +134,16 @@ export class RewindOverlay implements OverlayRenderer {
 
   /**
    * 键位路由（scroll-pager 范式收敛——Esc/Ctrl+C 关闭判定收进类内，装配方
-   * 只做 deactivate/rerender）：Ctrl+C 任意阶段 → close；list 阶段 ↑↓/jk
+   * 只做 deactivate/rerender）：executing 阶段吞掉全部键（含 Ctrl+C，防止
+   * 异步执行中途退出 alt-screen）；其余阶段 Ctrl+C → close；list 阶段 ↑↓/jk
    * 移动、Enter 进粒度选择、Esc → close；mode 阶段 1/2/3 执行、Esc 回 list；
-   * done 阶段任意键 → close；executing 吞掉全部键。
+   * done 阶段任意键 → close。
    * @param name - 按键名（up/down/return/escape/ctrl_c 等）。
    * @param char - 可打印字符（j/k 移动，1/2/3 选粒度）。
    * @returns close = 请求关闭（装配方 deactivate）；handled = 已消费。
    */
   handleKey(name: string, char: string): OverlayKeyResult {
+    if (this.phase === 'executing') return 'handled'
     if (name === 'ctrl_c') return 'close'
     if (this.phase === 'list') {
       if (name === 'escape') return 'close'
@@ -143,8 +163,11 @@ export class RewindOverlay implements OverlayRenderer {
     }
     if (this.phase === 'mode') {
       if (char === '1' || char === '2' || char === '3') {
-        // MODE_KEYS 覆盖 '1'/'2'/'3' 全部键；find 失败时降级为不执行（无崩溃）。
-        this.mode = MODE_KEYS.find(k => k.key === char)?.mode ?? null
+        const picked = MODE_KEYS.find(k => k.key === char)?.mode ?? null
+        if (picked !== null && picked !== 'convo' && !this.fsSnapshotAvailable) {
+          return 'handled'
+        }
+        this.mode = picked
         void this.run()
         return 'handled'
       }
@@ -224,13 +247,21 @@ export class RewindOverlay implements OverlayRenderer {
 
     if (this.phase === 'mode') {
       const body = [
-        color(`回退到 seq ${this.selectedSeq()}，选择粒度：`, theme.primary),
-        ...MODE_KEYS.map(({ key, mode }) => `  ${key}. ${MODE_LABELS[mode]}`),
+        color(`回退到 seq ${this.selectedSeq()} 之前，选择粒度：`, theme.primary),
+        ...MODE_KEYS.map(({ key, mode }) => {
+          const disabled = mode !== 'convo' && !this.fsSnapshotAvailable
+          return disabled
+            ? color(`  ${key}. ${MODE_LABELS[mode]}（不可用：当前宿主未装配文件快照）`, theme.dim)
+            : `  ${key}. ${MODE_LABELS[mode]}`
+        }),
       ]
+      const footer = this.fsSnapshotAvailable
+        ? '1/2/3 确认 · Esc 返回列表或取消'
+        : '1 确认 · Esc 返回列表（文件回退需宿主 fs-snapshot 服务）'
       return [
         title,
         ...body.slice(0, bodyBudget),
-        color('1/2/3 确认 · Esc 返回列表或取消', theme.muted),
+        color(footer, theme.muted),
       ]
     }
 
@@ -250,6 +281,21 @@ export class RewindOverlay implements OverlayRenderer {
     const skippedNote = r.filesSkipped !== undefined && r.filesSkipped > 0
       ? `（${r.filesSkipped} 个文件因快照缺失未回退）`
       : ''
+    if (r.rewoundSessionId !== undefined) {
+      const shortId = shortSessionLabel(r.rewoundSessionId)
+      const posNote = r.truncatedTo === undefined || r.truncatedTo < 0
+        ? '从空白起点开始'
+        : `保留至 seq ${r.truncatedTo}`
+      const filePart = r.filesChanged > 0 || (r.filesSkipped !== undefined && r.filesSkipped > 0)
+        ? `${r.filesChanged} 个文件${skippedNote}，`
+        : ''
+      const backfillNote = r.backfilled === true ? '（原消息已回填至输入框）' : ''
+      return [
+        title,
+        color(`回退完成：${filePart}已切换到新会话 #${shortId}（${posNote}）${backfillNote}`, theme.success),
+        hint,
+      ]
+    }
     return [
       title,
       color(`回退完成：${r.filesChanged} 个文件${skippedNote}${r.truncatedTo === undefined ? '' : `，会话截断到 seq ${r.truncatedTo}`}`, theme.success),

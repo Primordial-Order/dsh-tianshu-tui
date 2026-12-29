@@ -109,7 +109,7 @@ footer 实时显示 `deepseek-v4-flash · effort:high · 缓存/上下文` 指�
 
 ## 发布后仍需跟进（Phase 2+）
 
-- rewind 对接公开版 fork 派生语义（当前 convo/both 模式 fails loud）
-- 公开版 fs-snapshot / memory 服务落地后的功能恢复
+- ~~rewind 对接公开版 fork 派生语义（当前 convo/both 模式 fails loud）~~（已完成：基于 0.4.0 `readonlyView().fork` + `origin: 'rewind'` 派生新会话并回填撤回消息）
+- 公开版 fs-snapshot / memory 服务落地后的功能恢复（当前 rewind 面板对 `fs-snapshot` 做能力门控，装配后自动启用文件回退）
 - 与官方版本节奏对齐：公开版正式版（非 rc）发布后更新 peer 范围
 - `dsh tui` 短命令（官方 CLI 加 3 行或 shell alias）

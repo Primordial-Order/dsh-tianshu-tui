@@ -372,7 +372,7 @@ export function createBuiltinCommands(deps: BuiltinCommandDeps): SlashCommand[] 
     {
       name: 'rewind',
       category: '面板',
-      description: '回退到一条用户消息（C3 项 3：会话截断 + 可选文件回退）',
+      description: '回退到一条用户消息（派生回退会话 + 可选文件回退）',
       argsHint: '',
       run: ({ echo }) => {
         if (!deps.rewindSession()) {

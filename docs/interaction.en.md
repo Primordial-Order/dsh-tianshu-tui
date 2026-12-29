@@ -73,7 +73,7 @@ Above the input track, running work folds into one activity band (`◐ N subagen
 |---|---|
 | `/session new\|list\|switch <id>` | Session management (no args opens the session picker) |
 | `/fork [directive]` · `/branch` | Fork the current session (history copied to a new child) |
-| `/rewind` | Two-stage rollback (session truncation + optional file rewind) |
+| `/rewind` | Two-stage rollback (forks an `origin: 'rewind'` session and refills the retracted prompt into input + optional file rewind when host `fs-snapshot` is mounted) |
 | `/export [path]` | Export the transcript as Markdown |
 | `/scroll` | Pager: browse the transcript in full (↑↓/PgUp/PgDn scroll, live search, `n`/`N` jump, `g`/`G` top/bottom) |
 | `/clear` | Clear the scrollback view |
