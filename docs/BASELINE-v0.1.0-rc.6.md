@@ -8,7 +8,7 @@
 |---|---|
 | Git tag | `v0.1.0-rc.6` |
 | npm | `@huiliyi37/dsh-tianshu-tui@0.1.0-rc.6`（`latest`） |
-| GitHub | https://github.com/huiliyi37/dsh-tianshu-tui |
+| GitHub | https://github.com/Primordial-Order/dsh-tianshu-tui |
 | 插件 id | `tui-runner`（不要改） |
 | 宿主 CLI | `@deepseek-ai/dsh@0.1.0-rc.6` |
 | 用户配置目录 | `~/.dsh-tui`（有意未随包名改） |

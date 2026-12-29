@@ -24,7 +24,7 @@ You are up when the welcome page shows the **dsh-tianshu-tui** brand. Exit with 
 
 - pnpm may warn about missing peers — ignore it: peers are provided by the official `dsh` host.
 - If the official CLI is installed globally with the right version, replace `pnpm dlx @deepseek-ai/dsh@next` with `dsh`.
-- Install from Git: `dsh plugin --profile tui add github:huiliyi37/dsh-tianshu-tui`.
+- Install from Git: `dsh plugin --profile tui add github:Primordial-Order/dsh-tianshu-tui`.
 
 ## First Run
 
@@ -69,7 +69,7 @@ If a first failed add left the plugin in `dependencies` but not in
 `plugin remove @huiliyi37/dsh-tianshu-tui` and `plugin add` again — reconcile only
 registers NEW dependencies as bundles.
 
-**Plugin market (dsh-plugin-hub) one-click install fails with `plugin is not installed` ([#60](https://github.com/huiliyi37/dsh-tianshu-tui/issues/60))**
+**Plugin market (dsh-plugin-hub) one-click install fails with `plugin is not installed` ([#60](https://github.com/Primordial-Order/dsh-tianshu-tui/issues/60))**
 This error is NOT an install failure of this package: `plugin is not installed` is the
 marketplace installer's **own** state guard (a precondition check of its uninstall /
 reveal endpoints), meaning its cached "installed" view had drifted from the profile
@@ -82,7 +82,7 @@ failure" and auto-files the issue here. Workaround: install via the one-click sc
 or the command line above (Windows):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/huiliyi37/dsh-tianshu-tui/main/scripts/install-tui.ps1 | iex"
+powershell -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/Primordial-Order/dsh-tianshu-tui/main/scripts/install-tui.ps1 | iex"
 ```
 
 To help triage the marketplace-side defect, send `~/.dsh/profiles/<profile>/hub.log`

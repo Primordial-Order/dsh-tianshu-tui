@@ -27,7 +27,7 @@ pnpm dlx @deepseek-ai/dsh@next --profile tui
 
 - pnpm 可能提示 peer missing,可忽略:peer 由官方 `dsh` 宿主提供。
 - 已全局安装官方 CLI 且版本正确时,把 `pnpm dlx @deepseek-ai/dsh@next` 换成 `dsh`。
-- 从 Git 安装:`dsh plugin --profile tui add github:huiliyi37/dsh-tianshu-tui`。
+- 从 Git 安装:`dsh plugin --profile tui add github:Primordial-Order/dsh-tianshu-tui`。
 
 ## 首次使用
 
@@ -69,7 +69,7 @@ helper），然后重跑 `plugin add`。
 （启动后无 TUI、无报错），先 `plugin remove @huiliyi37/dsh-tianshu-tui` 再重新
 `plugin add`——重跑 reconcile 只登记「新增」依赖。
 
-**插件市场（dsh-plugin-hub）一键安装失败，报 `plugin is not installed`（[#60](https://github.com/huiliyi37/dsh-tianshu-tui/issues/60)）**
+**插件市场（dsh-plugin-hub）一键安装失败，报 `plugin is not installed`（[#60](https://github.com/Primordial-Order/dsh-tianshu-tui/issues/60)）**
 该报错不是本包安装失败：`plugin is not installed` 是市场安装器**自身**的状态守卫
 消息（其卸载/定位接口的前置检查），说明市场界面缓存的「已安装」状态与其服务端
 实际读到的 profile 依赖表不一致——安装命令根本没有执行过。凭据就在失败报告里：
@@ -79,7 +79,7 @@ helper），然后重跑 `plugin add`。
 上文的一键脚本或命令行安装（Windows）：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/huiliyi37/dsh-tianshu-tui/main/scripts/install-tui.ps1 | iex"
+powershell -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/Primordial-Order/dsh-tianshu-tui/main/scripts/install-tui.ps1 | iex"
 ```
 
 若要协助定位市场侧缺陷，把 `~/.dsh/profiles/<profile>/hub.log` 反馈给
