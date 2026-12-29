@@ -81,21 +81,21 @@ describe('projectDelegationTree 层级缩进（depth 驱动）', () => {
     )
     const line1 = rows.find(r => r.includes('主探索'))
     const line2 = rows.find(r => r.includes('aaaaaaaa'))
-    expect(line1).toMatch(/^  › /)
-    expect(line2).toMatch(/^    › /)
+    expect(line1).toMatch(/^  ✓ /)
+    expect(line2).toMatch(/^    ✓ /)
   })
 })
 
 describe('projectDelegationTree activity/mode 标记', () => {
-  it('running 无 in-flight → ›，continuable → ↻', () => {
+  it('running 无 in-flight → ✓，continuable → ↻', () => {
     const rows = projectDelegationTree([childRunningContinuable], { width: 80 })
-    expect(rows).toContain('  › ↻ 主探索')
+    expect(rows).toContain('  ✓ ↻ 主探索')
   })
 
-  it('inactive → ›，one-shot → ▶', () => {
+  it('inactive → ✓，one-shot → ▶', () => {
     const rows = projectDelegationTree([childInactiveOneShotNoLabel], { width: 80 })
     const line = rows.find(r => r.includes('aaaaaaaa'))
-    expect(line).toMatch(/^    › ▶ /)
+    expect(line).toMatch(/^    ✓ ▶ /)
   })
 })
 
@@ -173,7 +173,7 @@ describe('projectDelegationTree 耗时', () => {
   it('无 progress/timing 时不渲染运行信息段', () => {
     const rows = projectDelegationTree([childRunningContinuable], { width: 80 })
     const line = rows.find(r => r.includes('主探索'))
-    expect(line).toBe('  › ↻ 主探索')
+    expect(line).toBe('  ✓ ↻ 主探索')
   })
 
   it('active turn + now → 实时耗时 = settledMs + (now - since)', () => {
@@ -235,7 +235,7 @@ describe('projectDelegationTree diagnostic 警示行', () => {
     const rows = projectDelegationTree([diagnosticEntry], { width: 80 })
     const line = rows.find(r => r.includes('dddddddd'))
     expect(line).toMatch(/⚠/)
-    expect(line).not.toMatch(/[⠋›✗]/)
+    expect(line).not.toMatch(/[⠋✓›✗]/)
   })
 
   it('unavailable reason → 不可用 警示文本', () => {
@@ -283,7 +283,7 @@ describe('projectDelegationTree 窄宽截断', () => {
 
   it('宽幅下不截断', () => {
     const rows = projectDelegationTree([childRunningContinuable], { width: 80 })
-    expect(rows).toContain('  › ↻ 主探索')
+    expect(rows).toContain('  ✓ ↻ 主探索')
   })
 })
 

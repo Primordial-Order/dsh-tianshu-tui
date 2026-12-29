@@ -68,6 +68,8 @@ export interface FormatPromptFooterInput {
      * 上下文态（审批/检查面板）忽略此参数，始终显示操作提示。
      */
     tipIndex?: number;
+    /** 强制 ASCII 模式徽标（* normal / * plan / ! auto）。 */
+    ascii?: boolean;
 }
 /**
  * 渲染底部 footer：mode 段 + 快捷键提示段，右侧状态段右对齐合并进同一行。

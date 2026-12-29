@@ -3,6 +3,21 @@
 版本更新记录。安装与当前版本见 [README](README.md)；完整历史在此。
 `/changelog` 在 TUI 内查看（默认当前版本，`/changelog all` 全部，`/changelog N` 最近 N 版）。
 
+## [1.0.0-rc.12] - 2026-12-29
+
+### 新版 TUI 界面全链路视觉重构与仓库主页升级
+
+- **首屏欢迎页排版平衡与身份升级**：将纯 ASCII 无双宽歧义字符的 44 列中档艺术字（`BLUE_TITLE_ART.mid`）接入 `blue` 欢迎页与 CJK `full` 宽度档，修复中文终端下标题直接退化为 8 列两行小字、与左侧像素蓝鲸失衡的问题；标识行统一升级为明确的 `dsh-tianshu-tui · v<version>`，环境自检行中的 `✓` 单独赋予 `theme.success` 语义绿高亮。
+- **主题联动输入座舱与顶轨模式胶囊**：新增 `resolveChromeColors(theme)` 替代写死的暗灰十六进制色，使输入轨与底部状态栏在全部 16 套明暗主题（含 `ziwei`、`cyberpunk`、`tianshu` 及浅色 `paper` / `light-ansi`）与 16 色降级轨下全程色彩联动；`plan` 与 `always-approve` 模式下在顶轨左端内嵌 `◈ plan` / `◈ plan…` / `⚡ auto` 模式胶囊（保持左右无竖线，多行框选复制零污染）。
+- **互斥三态底栏徽标与纤细遥测进度条**：底部状态栏左首由易产生歧义的 `normal [plan]` / `normal [auto]` 升级为清晰互斥的三态徽标（`● normal` / `◈ plan` / `⚡ auto`，窄屏与 ASCII 档自动优雅降级）；上下文占用条升级为现代细轨 `━━━─────`，第 2 行指标栏默认降为沉稳的 `theme.muted`，并在高水位（`≥75%` / `≥88%`）自动点亮告警色。
+- **顶栏语义分层与工具卡 Diff 统计徽标**：顶部工作区栏按目录（`secondary`）、预设（`muted`）、模型（`primary`）、Git 分支（`(⎇ branch)` `brandColor` / 未提交 `warning`）四层语义分色；工具与活区卡完成态字形统一升级为 `✓`（兼容 `/scroll` 转录解析），编辑类内联 Diff 卡标题栏自动附带 `+N −M` 红绿增删行数徽标。
+- **仓库主页重构与 Warp 60fps 实机宣传片**：重排中英双语 `README.md` / `README.en.md` 7 段式信息架构并补齐 `scripts/promo/` 原生 `ScreenCaptureKit` + `node-pty` 实机录制管线。
+
+### 回退（Rewind）与交互修复
+
+- **对接宿主 0.4.0 原生 `fork-rewind` 派生**：移除已下线的 `sessionPersistence.truncateStored` / `session.truncate` 调用，改走 `0.4.0` `readonlyView().fork` + `origin: 'rewind'` 派生新会话并回填撤回的用户消息；`RewindOverlay` 增加 `fs-snapshot` 能力门控与执行期 `Ctrl+C` 保护。
+- **修复挂起工具卡 `Enter` 劫持**：将 `tool.toggle-latest` 从 `early` 迁至 `tail` 相位，避免在途工具卡劫持 overlay / 阻塞态下的 `Enter` 键。
+
 ## [1.0.0-rc.11] - 2026-12-29
 
 ### 宿主 0.4.0-rc.1（及 0.3.0 线演进）适配

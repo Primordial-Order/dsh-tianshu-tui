@@ -44,18 +44,20 @@ describe('formatTopBar', () => {
     expect(line).toMatch(/📁 .* · 标准 · deepseek\/deepseek-v4/)
   })
 
-  it('分支段：branch 提供时以 (branch) 形态渲染', () => {
+  it('分支段：branch 提供时以 (⎇ branch) 形态渲染，ascii 档降级为 (branch)', () => {
     const [line] = plain(formatTopBar(base({ branch: 'main' }), fakeTheme()))
-    expect(line).toContain('(main)')
+    expect(line).toContain('(⎇ main)')
+    const [asciiLine] = plain(formatTopBar(base({ branch: 'main', ascii: true }), fakeTheme()))
+    expect(asciiLine).toContain('(main)')
   })
 
-  it('未提交改动：dirty > 0 → 分支段 (branch ●N)', () => {
+  it('未提交改动：dirty > 0 → 分支段 (⎇ branch ●N)', () => {
     const [line] = plain(formatTopBar(base({ branch: 'main', dirty: 3 }), fakeTheme()))
-    expect(line).toContain('(main ●3)')
+    expect(line).toContain('(⎇ main ●3)')
   })
 
   it('dirty = 0 / 缺省 → 无 ●N 后缀', () => {
-    expect(plain(formatTopBar(base({ branch: 'main', dirty: 0 }), fakeTheme()))[0]).toContain('(main)')
+    expect(plain(formatTopBar(base({ branch: 'main', dirty: 0 }), fakeTheme()))[0]).toContain('(⎇ main)')
     expect(plain(formatTopBar(base({ branch: 'main' }), fakeTheme()))[0]).not.toContain('●')
   })
 

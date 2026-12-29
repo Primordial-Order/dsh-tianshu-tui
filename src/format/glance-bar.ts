@@ -69,7 +69,7 @@ export function formatContextBar(ratio: number, ascii = false): string {
   const filled = Math.round(clamped * CONTEXT_BAR_CELLS)
   const empty = CONTEXT_BAR_CELLS - filled
   if (ascii) return `[${'='.repeat(filled)}${'-'.repeat(empty)}]`
-  return `${'▓'.repeat(filled)}${'░'.repeat(empty)}`
+  return `${'━'.repeat(filled)}${'─'.repeat(empty)}`
 }
 
 /**
@@ -210,13 +210,16 @@ export function formatGlanceBar(input: FormatGlanceBarInput, theme: RivetTheme):
 export function formatGlanceMetricsLine(input: FormatGlanceBarInput, theme: RivetTheme): LiveRegionLine[] {
   const width = input.width ?? 0
   if (width <= 0) return []
+  const lineColor = input.contextRatio !== undefined && input.contextRatio >= 0.75
+    ? theme.contextColor(input.contextRatio)
+    : theme.muted
   let current: FormatGlanceBarInput = { ...input, width }
   for (;;) {
     const segs = glanceMetricsSegments(current)
     if (segs.length === 0) return []
     const text = segs.join(' · ')
     if (displayWidth(text) <= width) {
-      return [{ text: color(text, theme.primary) }]
+      return [{ text: color(text, lineColor) }]
     }
     const next: FormatGlanceBarInput = { ...current }
     if (next.elapsedMs !== undefined) delete next.elapsedMs

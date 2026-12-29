@@ -39,6 +39,7 @@ export const INPUT_BOX_CHARS = {
 export function boxCharsFor(separator: string): BoxCharSet {
   if (useAsciiBorders()) return INPUT_BOX_CHARS.ascii
   switch (separator) {
+    case 'ascii': return INPUT_BOX_CHARS.ascii
     case 'thick': return INPUT_BOX_CHARS.thick
     case 'dots': return INPUT_BOX_CHARS.dots
     case 'kimi': return INPUT_BOX_CHARS.kimi

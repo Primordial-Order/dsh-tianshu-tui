@@ -122,6 +122,7 @@ describe('formatToolViewCard: diff 卡', () => {
     }, fakeTheme()))
     expect(lines[0]).toContain('Update(a.ts)')
     expect(lines[0]).toContain('(1.2s)')
+    expect(lines[0]).toContain('+1 −1')
     const body = lines.join('\n')
     expect(body).toContain('- x = 1')
     expect(body).toContain('+ x = 2')

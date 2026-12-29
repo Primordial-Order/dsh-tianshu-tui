@@ -42,7 +42,7 @@ export interface TranscriptMessage {
   rawContent: string
 }
 
-const TOOL_BULLETS = ['\u25CF', '\u203A', '\u2717', '\u280B', '? '] as const
+const TOOL_BULLETS = ['\u25CF', '\u2713', '\u203A', '\u2717', '\u280B', '? '] as const
 
 function detectRole(strippedFirstLine: string): TranscriptRole | null {
   const trimmed = strippedFirstLine.trimStart()

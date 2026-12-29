@@ -44,8 +44,9 @@ describe('liveCardGlyph', () => {
     expect(liveCardGlyph('running', { ascii: true })).toBe('-')
   })
 
-  it('success → ›', () => {
-    expect(liveCardGlyph('success')).toBe('›')
+  it('success → ✓；ascii → +', () => {
+    expect(liveCardGlyph('success')).toBe('✓')
+    expect(liveCardGlyph('success', { ascii: true })).toBe('+')
   })
 
   it('error → ✗；ascii → x', () => {

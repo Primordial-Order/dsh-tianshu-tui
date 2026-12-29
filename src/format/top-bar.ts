@@ -46,25 +46,27 @@ function truncateTo(text: string, columns: number): string {
  */
 export function formatTopBar(input: FormatTopBarInput, theme: RivetTheme): string[] {
   const { width, cwd, branch, dirty, modelName, preset, ascii } = input
-  const icon = ascii === true ? '~' : '📁'
+  const isAscii = ascii === true
+  const icon = isAscii ? '~' : '📁'
   const base = `${icon} ${cwd}`
-  const tail: string[] = []
-  if (preset !== undefined && preset !== '') tail.push(preset)
-  if (modelName !== undefined && modelName !== '') tail.push(modelName)
-  // 分支 + 未提交数同段（(branch ●N)）；无分支时不渲染 dirty（无从归属）。
+  const tail: Array<{ text: string; fg: string }> = []
+  if (preset !== undefined && preset !== '') tail.push({ text: preset, fg: theme.muted })
+  if (modelName !== undefined && modelName !== '') tail.push({ text: modelName, fg: theme.primary })
+  // 分支 + 未提交数同段（(⎇ branch ●N) / ascii (branch ●N)）；无分支时不渲染 dirty。
   if (branch !== undefined && branch !== '') {
-    tail.push(dirty !== undefined && dirty > 0 ? `(${branch} ●${dirty})` : `(${branch})`)
+    const prefix = isAscii ? '' : '⎇ '
+    const hasDirty = dirty !== undefined && dirty > 0
+    tail.push({
+      text: hasDirty ? `(${prefix}${branch} ●${dirty})` : `(${prefix}${branch})`,
+      fg: hasDirty ? theme.warning : theme.brandColor,
+    })
   }
   // 从后往前丢段直到放得下（base 恒保留）。
   let segs = tail
   for (;;) {
-    const text = [base, ...segs].join(' · ')
+    const text = [base, ...segs.map(s => s.text)].join(' · ')
     if (displayWidth(text) <= width) {
-      const parts = [color(base, theme.secondary)]
-      for (const s of segs) {
-        // 含 ●N 的分支段用 warning 强调（未提交改动）；纯分支 brandColor。
-        parts.push(color(s, s.includes('●') ? theme.warning : theme.brandColor))
-      }
+      const parts = [color(base, theme.secondary), ...segs.map(s => color(s.text, s.fg))]
       return [parts.join(' · ')]
     }
     if (segs.length === 0) break

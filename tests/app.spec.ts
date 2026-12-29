@@ -14,7 +14,9 @@ import { TuiApp, parseSlashCommand } from '../src/ui/app.js'
 import { LiveEngine } from '../src/engine/live-engine.js'
 import type { SlashHintEntry } from '../src/engine/input-controller.js'
 import { decodeMessages, encodeMessage } from '../src/lsp/rpc.js'
-import { getActiveThemeName, setTheme } from '../src/theme.js'
+import { color, fg } from '../src/engine/ansi.js'
+import { getActiveThemeName, getTheme, setTheme } from '../src/theme.js'
+import { stripSgr } from './helpers/ansi.js'
 import { waitForStdout } from './helpers/wait-for.js'
 import { readImageFromClipboard, readTextFromClipboard } from '../src/engine/clipboard-image.js'
 
@@ -3848,9 +3850,9 @@ describe('TuiApp API key 就绪（credentials 分层，非仅 env）', () => {
     const { app, stdout, describe } = boot({ credentials: { configured: true, source: 'file' } })
     await app.attach()
     const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
-    expect(written).toContain('API Key ✓')
-    expect(written).not.toContain('API Key ✗')
-    expect(written).toMatch(/API ✓/)
+    expect(stripSgr(written)).toContain('API Key ✓')
+    expect(stripSgr(written)).not.toContain('API Key ✗')
+    expect(stripSgr(written)).toMatch(/API ✓/)
     expect(describe).toHaveBeenCalledWith('DEEPSEEK_API_KEY')
     await app.dispose()
   })
@@ -3874,7 +3876,7 @@ describe('TuiApp API key 就绪（credentials 分层，非仅 env）', () => {
   it('credentials 已配置 → 欢迎页 Tips 不含 /key 引导', async () => {
     const { app, stdout } = boot({ credentials: { configured: true, source: 'file' } })
     await app.attach()
-    const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
+    const written = stripSgr(stdout.write.mock.calls.map(c => `${c[0]}`).join(''))
     expect(written).toContain('API Key ✓')
     expect(written).not.toContain('/key')
     await app.dispose()
@@ -3922,7 +3924,7 @@ describe('TuiApp API key 就绪（credentials 分层，非仅 env）', () => {
   it('无 credentials 服务、env 已设 → 欢迎页 API Key ✓（env 兜底）', async () => {
     const { app, stdout, describe } = boot({ envKey: 'sk-test' })
     await app.attach()
-    const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
+    const written = stripSgr(stdout.write.mock.calls.map(c => `${c[0]}`).join(''))
     expect(written).toContain('API Key ✓')
     expect(written).not.toContain('API Key ✗')
     expect(describe).not.toHaveBeenCalled()
@@ -3932,7 +3934,7 @@ describe('TuiApp API key 就绪（credentials 分层，非仅 env）', () => {
   it('credentials.describe 抛错、env 已设 → 回退 env，欢迎页 API Key ✓', async () => {
     const { app, stdout, describe } = boot({ credentialsError: true, envKey: 'sk-test' })
     await app.attach()
-    const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
+    const written = stripSgr(stdout.write.mock.calls.map(c => `${c[0]}`).join(''))
     expect(written).toContain('API Key ✓')
     expect(written).not.toContain('API Key ✗')
     expect(describe).toHaveBeenCalledWith('DEEPSEEK_API_KEY')
@@ -6016,7 +6018,7 @@ describe('TuiApp subagent / workflow / tasks 服务接线', () => {
     // 活区卡语言（天枢 f636eb0e）：running ⠋（无 detail 仅 header）/
     // completed › + detail 进 suffix（title muted，ANSI 在 › 与标题间）/ killed ✗
     expect(written).toContain('⠋ 跑测试')
-    expect(written).toContain('›')
+    expect(written).toContain('✓')
     expect(written).toContain('构建')
     expect(written).toContain('ok')
     expect(written).toContain('✗')
@@ -7376,9 +7378,11 @@ describe('C4 概念稿 菜单快捷键与三行底部区（提交后审查补测
       expect(written).toContain('❯')
       expect(written).toMatch(/╭─+/)
       expect(written).not.toMatch(/│ ❯/)
-      // 70 列放得下 left + mock + API ✗，应留在同一行雾蓝 chrome；不得另起 primary 行。
+      // 70 列放得下 left + mock + API ✗，应留在同一行主题 chrome；不得另起 primary 行。
+      const footerLine = written.split('\n').find(l => l.includes('normal')) ?? ''
       expect(written).toContain('API ✗')
-      expect(written).toContain('\x1B[38;2;170;178;194m')
+      expect(footerLine).toContain(color('API ✗', getTheme().secondary))
+      expect(footerLine).not.toContain(fg(getTheme().primary))
       await app.dispose()
     } finally {
       if (savedKey !== undefined) process.env.DEEPSEEK_API_KEY = savedKey
@@ -7400,8 +7404,9 @@ describe('C4 概念稿 菜单快捷键与三行底部区（提交后审查补测
       const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
       expect(written).toContain('❯')
       expect(written).toMatch(/╭─+/)
-      expect(written).toContain('normal')
-      expect(written).toContain('\x1B[38;2;170;178;194m')
+      const footerLine = written.split('\n').find(l => l.includes('normal')) ?? ''
+      expect(footerLine).toContain(color('● normal', getTheme().secondary))
+      expect(footerLine).not.toContain(fg(getTheme().primary))
       await app.dispose()
     } finally {
       if (savedKey !== undefined) process.env.DEEPSEEK_API_KEY = savedKey
@@ -8316,8 +8321,8 @@ describe('TuiApp 首帧渲染等待 settings/credentials 服务（A1/A2）', () 
 
     const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
     // 等待生效 → refreshApiKeyReady 经 credentials.describe 读到 configured → 欢迎页 ✓
-    expect(written).toContain('API Key ✓')
-    expect(written).not.toContain('API Key ✗')
+    expect(stripSgr(written)).toContain('API Key ✓')
+    expect(stripSgr(written)).not.toContain('API Key ✗')
     // A2：会话创建时快照的是 settings 的模型（deepseek），而非 config 默认
     // （deepseek-v4-flash）——等待发生在 newSession 之前。
     const createArg = ctx.agents.create.mock.calls[0]?.[0] as { agentOptions?: { provider: string; model: string } } | undefined

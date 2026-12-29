@@ -124,7 +124,7 @@ describe('formatStarWelcomeHero（布局与内容）', () => {
     for (const artLine of [...STAR_TITLE_ART.standard.title, ...STAR_TITLE_ART.standard.subtitle]) {
       expect(text.some(line => line.includes(artLine))).toBe(true)
     }
-    expect(text.some(l => l.includes('@tianshu · v0.1.2-rc.28'))).toBe(true)
+    expect(text.some(l => l.includes('dsh-tianshu-tui · v0.1.2-rc.28'))).toBe(true)
     expect(text.some(l => l.includes('graphite · API Key ✓ · Git ✓'))).toBe(true)
     expect(text.some(l => l.includes('Tips'))).toBe(true)
     expect(text.some(l => l.includes('ctrl+n'))).toBe(true)
@@ -134,9 +134,9 @@ describe('formatStarWelcomeHero（布局与内容）', () => {
     expect(text[0]!.startsWith(' '.repeat(CHROME_GUTTER))).toBe(true)
   })
 
-  it('version 缺省：@tianshu 标识行不带版本', () => {
+  it('version 缺省：dsh-tianshu-tui 标识行不带版本', () => {
     const text = plain(formatStarWelcomeHero(input(), fakeTheme()))
-    const tag = text.find(l => l.includes('@tianshu'))
+    const tag = text.find(l => l.includes('dsh-tianshu-tui'))
     expect(tag).toBeDefined()
     expect(tag).not.toContain('· v')
   })
@@ -195,7 +195,7 @@ describe('formatStarWelcomeHero（布局与内容）', () => {
     }
   })
 
-  it('分段配色：标题 brandColor、› secondary、@tianshu muted', () => {
+  it('分段配色：标题 brandColor、› secondary、dsh-tianshu-tui muted', () => {
     const joined = formatStarWelcomeHero(input(), fakeTheme()).join('\n')
     expect(joined).toContain('238;238;238') // brandColor #eeeeee
     expect(joined).toContain('34;34;34') // secondary #222222

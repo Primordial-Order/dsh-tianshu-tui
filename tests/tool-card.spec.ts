@@ -69,9 +69,9 @@ describe('getDefaultMaxLines', () => {
 })
 
 describe('formatToolCard', () => {
-  it('成功 header：› 绿色 bullet + 标题', () => {
+  it('成功 header（缺省 ascii 轨）：+ 绿色 bullet + 标题', () => {
     const lines = formatToolCard({ toolName: 'bash', content: 'ok' }, fakeTheme())
-    expect(plain(lines)[0]).toContain('› Run')
+    expect(plain(lines)[0]).toContain('+ Run')
   })
 
   it('错误输出（ascii 轨）：x 红色 bullet + error 正文', () => {
@@ -79,9 +79,11 @@ describe('formatToolCard', () => {
     expect(plain(lines)[0]).toContain('x')
   })
 
-  it('unicode 轨（非 ascii）：✗/⠋ 字形', () => {
+  it('unicode 轨（非 ascii）：✓/✗/⠋ 字形', () => {
     process.env.RIVET_ASCII_UI = '0'
     resetTermCapsCache()
+    const ok = formatToolCard({ toolName: 'bash', content: 'ok' }, fakeTheme())
+    expect(plain(ok)[0]).toContain('✓ Run')
     const err = formatToolCard({ toolName: 'bash', content: 'boom', isError: true }, fakeTheme())
     expect(plain(err)[0]).toContain('✗')
     const stream = formatToolCard({ toolName: 'bash', content: 'x', streaming: true }, fakeTheme())
@@ -114,9 +116,10 @@ describe('formatToolCard', () => {
     expect(plain(lines).join('\n')).toContain('(无输出)')
   })
 
-  it('write 族 diff 内容：内联渲染（adds+dels ≤ 10）', () => {
+  it('write 族 diff 内容：内联渲染（adds+dels ≤ 10）且标题带 +N −M 徽标', () => {
     const diff = '--- a/x\n+++ b/x\n@@ -1 +1 @@\n-old\n+new'
     const lines = formatToolCard({ toolName: 'apply_patch', content: diff }, fakeTheme())
+    expect(plain(lines)[0]).toContain('+1 −1')
     expect(plain(lines).join('\n')).toContain('+1 −1')
   })
 

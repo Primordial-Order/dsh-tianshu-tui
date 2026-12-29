@@ -14,7 +14,8 @@
  * 第二行。宽度守恒：任何输入下每行显示宽度 ≤ width。
  */
 import { color } from '../engine/ansi.js'
-import { CHROME_INACTIVE_SHIMMER, CHROME_SUBTLE } from './chrome-colors.js'
+import { resolveChromeColors } from './chrome-colors.js'
+import { useAsciiBorders } from '../term-caps.js'
 import type { RivetTheme } from '../theme.js'
 import { displayWidth } from '../width.js'
 import type { FooterInfoLevel } from '../prefs.js'
@@ -129,6 +130,8 @@ export interface FormatPromptFooterInput {
    * 上下文态（审批/检查面板）忽略此参数，始终显示操作提示。
    */
   tipIndex?: number
+  /** 强制 ASCII 模式徽标（* normal / * plan / ! auto）。 */
+  ascii?: boolean
 }
 
 /** 审批挂起提示段缺省文案（与 actions/builtin-actions 的 approval 域 footerHint 同源对齐）。 */
@@ -206,12 +209,26 @@ function suffixTiers(hints: readonly string[]): string[][] {
  */
 export function formatPromptFooter(input: FormatPromptFooterInput, theme: RivetTheme): string[] {
   const { width, planActive, planPending, alwaysApprove } = input
-  const badge = planPending === true ? ' [plan…]' : planActive === true ? ' [plan]' : ''
-  const auto = alwaysApprove === true ? ' [auto]' : ''
-  const mode = `normal${badge}${auto}`
+  const isAscii = input.ascii === true || useAsciiBorders()
+  const chrome = resolveChromeColors(theme)
+  const fullMode = planPending === true
+    ? (isAscii ? '* plan...' : '◈ plan…')
+    : planActive === true
+      ? (isAscii ? '* plan' : '◈ plan')
+      : alwaysApprove === true
+        ? (isAscii ? '! auto' : '⚡ auto')
+        : (isAscii ? '* normal' : '● normal')
+  const compactMode = planPending === true
+    ? (!isAscii && width >= displayWidth('plan…') ? 'plan…' : 'plan')
+    : planActive === true
+      ? 'plan'
+      : alwaysApprove === true
+        ? 'auto'
+        : 'normal'
+  const mode = displayWidth(fullMode) <= width && width >= 8 ? fullMode : compactMode
   const modeColor = planPending === true || planActive === true
     ? theme.warning
-    : alwaysApprove === true ? theme.error : CHROME_INACTIVE_SHIMMER
+    : alwaysApprove === true ? theme.error : chrome.footerMode
   const tiers = input.approvalPending === true
     ? approvalHintTiers(input.approvalHints ?? DEFAULT_APPROVAL_HINTS)
     : suffixTiers(input.inspectOpen === true
@@ -223,12 +240,12 @@ export function formatPromptFooter(input: FormatPromptFooterInput, theme: RivetT
     if (displayWidth(text) > width) continue
     const parts = [color(mode, modeColor)]
     for (const s of segs) {
-      parts.push(color(s, CHROME_SUBTLE))
+      parts.push(color(s, chrome.footerHint))
     }
     const leftAnsi = parts.join(' · ')
     const right = input.rightSegments
     if (right !== undefined && right.length > 0) {
-      return mergeRightSegments(leftAnsi, text, right, width)
+      return mergeRightSegments(leftAnsi, text, right, width, chrome.footerMode)
     }
     return [leftAnsi]
   }
@@ -249,6 +266,7 @@ function mergeRightSegments(
   leftPlain: string,
   right: readonly (string | FooterRightSegment)[],
   width: number,
+  rightColor: string,
 ): string[] {
   // 归一化：字符串段 / 缺省 priority 取数组下标（靠后者先丢，兼容旧语义）。
   const segs = right.map((s, i) => typeof s === 'string'
@@ -265,7 +283,7 @@ function mergeRightSegments(
     const rightPlain = cur.map(s => s.text).join(' · ')
     const pad = width - displayWidth(leftPlain) - displayWidth(rightPlain)
     if (pad >= 0) {
-      const rightAnsi = cur.map(s => color(s.text, CHROME_INACTIVE_SHIMMER)).join(' · ')
+      const rightAnsi = cur.map(s => color(s.text, rightColor)).join(' · ')
       return [`${leftAnsi}${' '.repeat(pad)}${rightAnsi}`]
     }
     alive[drop] = false

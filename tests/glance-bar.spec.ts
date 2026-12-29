@@ -158,15 +158,15 @@ describe('glanceBarSegments', () => {
     const segs = plain(glanceBarSegments(base({ contextRatio: 0.42 })))
     const ctx = segs.find(s => s.includes('上下文'))
     expect(ctx).toBe(`上下文 42% ${formatContextBar(0.42)}`)
-    expect(ctx).toContain('▓')
-    expect(ctx).toContain('░')
+    expect(ctx).toContain('━')
+    expect(ctx).toContain('─')
   })
 
   it('contextBar: false → 只留百分比，不画条', () => {
     const text = plain(glanceBarSegments(base({ contextBar: false }))).join(' · ')
     expect(text).toContain('上下文 42%')
-    expect(text).not.toContain('▓')
-    expect(text).not.toContain('░')
+    expect(text).not.toContain('━')
+    expect(text).not.toContain('─')
   })
 
   it('ascii：上下文条用 [=/-] 档', () => {
@@ -180,14 +180,14 @@ describe('glanceBarSegments', () => {
 describe('formatContextBar', () => {
   it('8 格；四舍五入；0% 全空、100% 全满', () => {
     expect(CONTEXT_BAR_CELLS).toBe(8)
-    expect(formatContextBar(0)).toBe('░░░░░░░░')
-    expect(formatContextBar(0.42)).toBe('▓▓▓░░░░░')
-    expect(formatContextBar(1)).toBe('▓▓▓▓▓▓▓▓')
+    expect(formatContextBar(0)).toBe('────────')
+    expect(formatContextBar(0.42)).toBe('━━━─────')
+    expect(formatContextBar(1)).toBe('━━━━━━━━')
   })
 
   it('越界 ratio 夹紧到 [0, 1]', () => {
-    expect(formatContextBar(-1)).toBe('░░░░░░░░')
-    expect(formatContextBar(1.4)).toBe('▓▓▓▓▓▓▓▓')
+    expect(formatContextBar(-1)).toBe('────────')
+    expect(formatContextBar(1.4)).toBe('━━━━━━━━')
   })
 
   it('ascii：[= 已用][- 剩余]', () => {
@@ -274,8 +274,8 @@ describe('formatGlanceBar', () => {
     const midText = plain([mid[0]!.text])[0]!
     expect(displayWidth(mid[0]!.text)).toBeLessThanOrEqual(40)
     expect(midText).toContain('上下文 42%')
-    expect(midText).not.toContain('▓')
-    expect(midText).not.toContain('░')
+    expect(midText).not.toContain('━')
+    expect(midText).not.toContain('─')
   })
 })
 
@@ -294,8 +294,8 @@ describe('hideSegments（prefs.glance.hideSegments 透传）', () => {
   it('隐藏 context 时占用条一并消失', () => {
     const segs = glanceBarSegments({ ...full, hideSegments: ['context'] })
     expect(segs.join(' ')).not.toContain('上下文')
-    expect(segs.join(' ')).not.toContain('▓')
-    expect(segs.join(' ')).not.toContain('░')
+    expect(segs.join(' ')).not.toContain('━')
+    expect(segs.join(' ')).not.toContain('─')
   })
 
   it('model 与 stalled 不受隐藏影响（永不可隐藏）', () => {
@@ -347,7 +347,7 @@ describe('glanceMetricsSegments（分层 footer 行 2 指标段）', () => {
     const segs = glanceMetricsSegments(metricsBase)
     expect(segs.join(' · ')).toContain('缓存 82%')
     expect(segs.join(' · ')).toContain('上下文 42%')
-    expect(segs.join(' · ')).toContain('▓')
+    expect(segs.join(' · ')).toContain('━')
     expect(segs.join(' · ')).toContain('◧ 12.5k/200k')
     expect(segs.join(' · ')).toContain('1m')
     expect(segs.join(' · ')).toContain('$0.42')
@@ -366,7 +366,7 @@ describe('glanceMetricsSegments（分层 footer 行 2 指标段）', () => {
     expect(segs.join(' ')).not.toContain('$0.42')
     expect(segs.join(' ')).not.toContain('缓存')
     expect(segs.join(' ')).toContain('上下文 42%')
-    expect(segs.join(' ')).not.toContain('▓')
+    expect(segs.join(' ')).not.toContain('━')
   })
 })
 
@@ -400,12 +400,19 @@ describe('formatGlanceMetricsLine（分层 footer 行 2 渲染）', () => {
     expect(displayWidth(text)).toBeLessThanOrEqual(30)
   })
 
-  it('极窄只留上下文标签（摘占用条）', () => {
+  it('极窄只留上下文标签（摘占用条）且默认 muted、高水位走 contextColor', () => {
     const lines = formatGlanceMetricsLine({ ...metricsBase, width: 12 }, fakeTheme())
     const text = plain([lines[0]!.text])[0]!
     expect(text).toContain('上下文')
-    expect(text).not.toContain('▓')
+    expect(text).not.toContain('━')
+    expect(lines[0]!.text).toContain('\x1B[38;2;119;119;119m') // muted #777777
     expect(displayWidth(text)).toBeLessThanOrEqual(12)
+
+    const highCtx = formatGlanceMetricsLine({ ...metricsBase, contextRatio: 0.85 }, {
+      ...fakeTheme(),
+      contextColor: () => '#444444',
+    })
+    expect(highCtx[0]!.text).toContain('\x1B[38;2;68;68;68m')
   })
 
   it('隐藏全部可隐藏指标段后只剩 #7（turn 不可隐藏）', () => {

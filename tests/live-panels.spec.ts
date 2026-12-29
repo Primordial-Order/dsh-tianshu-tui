@@ -117,7 +117,7 @@ describe('renderTasksPanel', () => {
     expect(text).toContain('⠋ pnpm build')
     expect(text).toContain('⎿') // running 的 detail 落 ⎿ body 行（前缀带 dim ANSI）
     expect(text).toContain('linking')
-    expect(text).toContain('›') // 终态后退：title 涂 muted（ANSI 在 › 与标题之间）
+    expect(text).toContain('✓') // 终态后退：title 涂 muted（ANSI 在 ✓ 与标题之间）
     expect(text).toContain('vitest')
   })
 })

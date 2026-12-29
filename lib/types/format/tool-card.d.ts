@@ -93,6 +93,8 @@ export interface ToolCardHeaderInput {
  * @param theme - 当前主题（状态形色与家族着色取语义 token）。
  * @returns 单行 ANSI 标题。
  */
+/** Diff 增删统计徽标（+N 绿 / −M 红）；零变更返回 undefined。 */
+export declare function formatDiffStatBadge(adds: number, dels: number, theme: RivetTheme): string | undefined;
 export declare function formatToolCardHeader(input: ToolCardHeaderInput, theme: RivetTheme): string;
 /**
  * 格式化工具卡片为 ANSI 行数组（›/⎿ 结构）。

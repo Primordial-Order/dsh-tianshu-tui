@@ -142,6 +142,12 @@ export interface ToolCardHeaderInput {
  * @param theme - 当前主题（状态形色与家族着色取语义 token）。
  * @returns 单行 ANSI 标题。
  */
+/** Diff 增删统计徽标（+N 绿 / −M 红）；零变更返回 undefined。 */
+export function formatDiffStatBadge(adds: number, dels: number, theme: RivetTheme): string | undefined {
+  if (adds <= 0 && dels <= 0) return undefined
+  return `${color(`+${adds}`, theme.success)} ${color(`−${dels}`, theme.error)}`
+}
+
 export function formatToolCardHeader(input: ToolCardHeaderInput, theme: RivetTheme): string {
   const { toolName, title, isError = false, streaming = false, elapsedMs, indent = '', badge } = input
   const isQuestion = toolName === 'ask_user_question'
@@ -185,6 +191,13 @@ export function formatToolCard(input: FormatToolCardInput, theme: RivetTheme): s
   const family = getToolFamily(toolName)
   const indent = depth > 0 ? '  '.repeat(depth) : ''
   const isQuestion = toolName === 'ask_user_question'
+  const trimmed = content.replace(/\n+$/, '')
+  const writeDiffStats = family.family === 'write' && trimmed !== '' && isDiffContent(trimmed)
+    ? computeDiffStats(trimmed)
+    : undefined
+  const diffBadge = !isError && !streaming && writeDiffStats !== undefined
+    ? formatDiffStatBadge(writeDiffStats.adds, writeDiffStats.dels, theme)
+    : undefined
 
   const header = formatToolCardHeader({
     toolName,
@@ -192,12 +205,12 @@ export function formatToolCard(input: FormatToolCardInput, theme: RivetTheme): s
     isError,
     streaming,
     ...(elapsedMs === undefined ? {} : { elapsedMs }),
+    ...(diffBadge === undefined ? {} : { badge: diffBadge }),
     indent,
   }, theme)
 
   const lines: string[] = [header]
 
-  const trimmed = content.replace(/\n+$/, '')
   if (!trimmed) {
     lines.push(`${indent}${color(LIVE_CARD_BODY_FIRST, theme.dim)}${color('(无输出)', theme.muted)}`)
     return lines
@@ -205,8 +218,8 @@ export function formatToolCard(input: FormatToolCardInput, theme: RivetTheme): s
 
   // ── Diff 分支：write/edit 族 + diff 内容 → 红绿渲染 ─────────
   // 阈值：adds+dels ≤ 10 内联完整 diff，>10 折叠为单行摘要
-  if (family.family === 'write' && isDiffContent(trimmed)) {
-    const stats = computeDiffStats(trimmed)
+  if (writeDiffStats !== undefined) {
+    const stats = writeDiffStats
     const changeCount = stats.adds + stats.dels
     if (changeCount <= 10 || expanded) {
       const diffLines = formatDiff({ content: trimmed, maxLines: Number.MAX_SAFE_INTEGER }, theme)

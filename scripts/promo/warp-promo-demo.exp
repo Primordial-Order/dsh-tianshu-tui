@@ -1,0 +1,228 @@
+#!/usr/bin/env expect
+# warp-promo-demo.exp — 在真实 Warp 终端内驱动 dsh-tianshu-tui 的 6 幕「最大能力」实机宣传演示
+#
+# 特性：
+# - log_user 1 直通 Warp 原生 GPU 渲染，自动继承当前 Warp 窗口真实行列尺寸
+# - 拟人节奏击键（type_human），严格按 PTY 帧锚点推进，零打字失误、零回压卡死
+# - 支持可选 SNAPSHOT_BIN + SNAPSHOT_DIR，在关键高光时刻自动抓取 Warp 单窗口 Retina 静帧
+# - 仅在当前演示会话内预览主题（不写 prefs），绝不污染用户原有的启动默认配置
+
+log_user 1
+set timeout 60
+
+# 读取当前宿主终端（Warp）真实行列数，回退 34x120
+set rows 34
+set cols 120
+if {![catch {exec stty size <@stdin} sz]} {
+  lassign $sz r c
+  if {$r > 15 && $c > 60} {
+    set rows $r
+    set cols $c
+  }
+}
+set stty_init "rows $rows cols $cols"
+
+set repo_root $env(PROMO_REPO_ROOT)
+set demo_dir  $env(PROMO_DEMO_DIR)
+set cli       "$repo_root/vendor/dsh-runtime/node_modules/@deepseek-ai/dsh/lib/bin.js"
+
+set snap_bin ""
+set snap_dir ""
+if {[info exists env(PROMO_SNAPSHOT_BIN)] && [info exists env(PROMO_SNAPSHOT_DIR)]} {
+  set snap_bin $env(PROMO_SNAPSHOT_BIN)
+  set snap_dir $env(PROMO_SNAPSHOT_DIR)
+}
+
+proc take_snap {name} {
+  global snap_bin snap_dir
+  if {$snap_bin ne "" && $snap_dir ne ""} {
+    catch {exec $snap_bin --snapshot "$snap_dir/$name.png"}
+  }
+}
+
+# 持续排空 PTY 输出的精确毫秒等待，防止大流量流式帧填满 PTY 缓冲
+proc beat {ms} {
+  global timeout
+  set saved $timeout
+  set deadline [expr {[clock milliseconds] + $ms}]
+  while {[clock milliseconds] < $deadline} {
+    set timeout 1
+    expect {
+      timeout {}
+      eof { break }
+    }
+  }
+  set timeout $saved
+}
+
+# 拟人匀速打字（支持 UTF-8 中文与 ASCII）
+proc type_human {text {delay_ms 42}} {
+  foreach ch [split $text ""] {
+    send -- $ch
+    after $delay_ms
+  }
+}
+
+cd $demo_dir
+spawn -noecho node $cli --profile tui
+
+# ── Act 1：鲸跃星河首屏（品牌欢迎页 + 三栏终端座舱）────────────
+expect {
+  -re {ctrl\+p} {}
+  timeout { exit 1 }
+}
+expect {
+  -re {❯} {}
+  timeout { exit 1 }
+}
+beat 1800
+take_snap "01-welcome"
+
+# ── Act 2：@ 路径模糊补全 + 毫秒级流式思考 + 内联红绿 Diff 审批 ──
+type_human "@src/lru" 48
+beat 900
+take_snap "02-at-completion"
+# Tab 接受 @ 路径补全
+send "\t"
+beat 450
+
+type_human "修复 get() 过期键未删除且缺少 >= 的泄漏 bug，运行 npm test 验证后用 3 行总结" 30
+beat 450
+send "\r"
+
+# 等待内联红绿 Diff 与 npm test 审批卡弹出（展示 6 档审批梯度后按 y 放行），并在回合结束时立刻进入下一幕
+set approved 0
+set saw_edit 0
+set turn_done 0
+set wait_rounds 0
+while {!$turn_done && $wait_rounds < 22} {
+  incr wait_rounds
+  set timeout 2
+  expect {
+    -re {允许一次|记住此工具|本会话放行} {
+      if {!$approved} {
+        set approved 1
+        beat 1800
+        take_snap "03-inline-diff-approval"
+        send "y"
+      }
+    }
+    -re {Edit .*lru-cache\.ts} {
+      set saw_edit 1
+    }
+    -re {●1[\r\n]+.*缓存 [0-9]+%} {
+      if {$approved || ($saw_edit && $wait_rounds >= 5)} {
+        set turn_done 1
+      }
+    }
+    timeout {
+      if {$approved && $wait_rounds >= 8} {
+        set turn_done 1
+      }
+    }
+  }
+}
+set timeout 60
+beat 1500
+take_snap "04-streamed-answer"
+
+# 按 Ctrl+O 展开/收起推理思考块
+send "\x0f"
+beat 1200
+take_snap "05-reasoning-expanded"
+send "\x0f"
+beat 800
+
+# ── Act 3：Shift+Tab 三态自主权限流转（normal → plan → always-approve → normal）──
+send "\x1b\[Z"
+beat 750
+send "\x1b\[Z"
+beat 750
+send "\x1b\[Z"
+beat 700
+
+# ── Act 4：Ctrl+P 全局模糊命令面板 + /preset 预设矩阵 + /status 状态驾驶舱 ──
+send "\x10"
+beat 900
+type_human "preset" 55
+beat 950
+take_snap "06-command-palette"
+send "\r"
+beat 350
+send "\r"
+beat 1600
+
+type_human "/status" 42
+beat 300
+send "\r"
+beat 1600
+take_snap "07-status-panel"
+send "\x1b"
+beat 700
+
+# ── Act 5：16 套内置主题选择器与历史对话毫秒级整屏实时换肤 ──
+type_human "/theme" 45
+beat 300
+send "\r"
+beat 900
+# 上下键实时预览选择器配色
+send "\x1b\[B"
+beat 550
+send "\x1b\[B"
+beat 550
+take_snap "08-theme-picker"
+send "\x1b"
+beat 500
+
+# 展示整屏历史对话与代码块实时重绘（仅当前会话生效，不加 default）
+type_human "/theme ziwei" 36
+send "\r"
+beat 1200
+take_snap "09-theme-ziwei"
+
+type_human "/theme cyberpunk" 36
+send "\r"
+beat 1200
+take_snap "10-theme-cyberpunk"
+
+type_human "/theme tianshu" 36
+send "\r"
+beat 1300
+take_snap "11-theme-tianshu"
+
+# ── Act 6：双击 Esc 时间回溯（Rewind 时间机器）+ Ctrl+. 键位全表收官 ──
+send "\x1b"
+after 180
+send "\x1b"
+beat 1800
+take_snap "12-rewind-time-travel"
+send "\x1b"
+beat 650
+
+# Ctrl+. 闪现全量键位表
+send "\x1e"
+beat 1400
+take_snap "13-keymap-overlay"
+send "\x1b"
+beat 1600
+
+# 在 TUI 完整画面定格时先通知采集器停录，避免录进退出后的 shell 提示符
+if {[info exists env(PROMO_STOP_FILE)] && $env(PROMO_STOP_FILE) ne ""} {
+  catch {
+    set fp [open $env(PROMO_STOP_FILE) "w"]
+    puts $fp "done"
+    close $fp
+  }
+  after 450
+}
+
+# 优雅退出
+type_human "/exit" 35
+send "\r"
+expect {
+  eof {}
+  timeout {
+    send "\x11"
+    expect eof
+  }
+}

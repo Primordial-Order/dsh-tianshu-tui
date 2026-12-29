@@ -158,9 +158,16 @@ export function formatEnvCheckLine(env: WelcomeEnvCheck, theme: RivetTheme): str
   }
   flush()
   const sep = color(separator, theme.muted)
+  const renderEnvPart = (part: EnvSegment): string => {
+    if (part.warning === true) return color(part.text, theme.warning)
+    if (part.text.endsWith(' ✓')) {
+      return `${color(part.text.slice(0, -1), theme.muted)}${color('✓', theme.success)}`
+    }
+    return color(part.text, theme.muted)
+  }
   return lines.map(parts => {
     const line = parts.map((part, index) =>
-      `${index > 0 ? sep : ''}${color(part.text, part.warning === true ? theme.warning : theme.muted)}`,
+      `${index > 0 ? sep : ''}${renderEnvPart(part)}`,
     ).join('')
     return env.align === 'left' ? line : center(line, env.cols)
   })
@@ -371,9 +378,9 @@ export interface FormatStarWelcomeHeroInput {
 export type FormatBlueWelcomeHeroInput = FormatStarWelcomeHeroInput
 
 const BLUE_TEXT_TITLE_ART: StarTitleArtVariant = {
-  title: ['DeepSeek'],
-  subtitle: ['Harness'],
-  width: 8,
+  title: ['✦ DeepSeek'],
+  subtitle: ['< Harness >'],
+  width: 11,
 }
 
 /** 顶栏、间距、输入轨等非 hero 行预算。 */
@@ -427,7 +434,7 @@ function formatPixelWelcomeHero(input: FormatStarWelcomeHeroInput, theme: RivetT
     for (const line of candidate.title) candidateCol.push(color(line, theme.brandColor, { bold: true }))
     candidateCol.push('')
     for (const line of candidate.subtitle) candidateCol.push(color(line, theme.secondary))
-    const tag = `@tianshu${input.version === undefined ? '' : ` · v${input.version}`}`
+    const tag = `dsh-tianshu-tui${input.version === undefined ? '' : ` · v${input.version}`}`
     candidateCol.push(color(truncateTo(tag, rightW), theme.muted))
     candidateCol.push('')
     candidateCol.push(...formatWelcomeTips({ width: rightW, items: tips, align: 'left' }, theme))
@@ -491,8 +498,8 @@ export function formatStarWelcomeHero(input: FormatStarWelcomeHeroInput, theme: 
 export function formatBlueWelcomeHero(input: FormatBlueWelcomeHeroInput, theme: RivetTheme): string[] {
   return formatPixelWelcomeHero(input, theme, {
     whaleCols: BLUE_WHALE_COLS,
-    artTiers: [BLUE_TITLE_ART.wide, BLUE_TEXT_TITLE_ART],
-    fullArtTiers: [BLUE_TEXT_TITLE_ART],
+    artTiers: [BLUE_TITLE_ART.wide, BLUE_TITLE_ART.mid, BLUE_TEXT_TITLE_ART],
+    fullArtTiers: [BLUE_TITLE_ART.mid, BLUE_TEXT_TITLE_ART],
     minCols: BLUE_HERO_MIN_COLS,
     minRows: BLUE_HERO_MIN_ROWS,
   })

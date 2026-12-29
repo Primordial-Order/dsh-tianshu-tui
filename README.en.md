@@ -1,50 +1,41 @@
+<div align="center">
+
 # dsh-tianshu-tui
 
-**Turn DeepSeek Harness into a complete, fluid coding workspace in your terminal.**
+**High-Performance Interactive Terminal UI Plugin for Official [DeepSeek Harness (`dsh`)](https://github.com/deepseek-ai/deepseek-harness)**
+
+≤16ms First-Token Streaming · Inline Red/Green Diff Approvals · Live Subagent & Todo Bands · Clipboard Vision · `Esc×2` Time-Travel Rewind · 16 Live Themes
 
 [![npm](https://img.shields.io/npm/v/@huiliyi37/dsh-tianshu-tui.svg)](https://www.npmjs.com/package/@huiliyi37/dsh-tianshu-tui)
 [![GitHub release](https://img.shields.io/github/v/release/Primordial-Order/dsh-tianshu-tui?include_prereleases)](https://github.com/Primordial-Order/dsh-tianshu-tui/releases)
+[![dsh host](https://img.shields.io/badge/dsh-0.4.0--rc.1-0ea5e9)](https://www.npmjs.com/package/@deepseek-ai/dsh)
 [![Node](https://img.shields.io/node/v/@huiliyi37/dsh-tianshu-tui.svg)](https://www.npmjs.com/package/@huiliyi37/dsh-tianshu-tui)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Website](https://img.shields.io/badge/website-tianshuharness.com-0f766e)](https://tianshuharness.com/)
 [![Upstream](https://img.shields.io/badge/upstream-Tianshu--harness-181717?logo=github)](https://github.com/Primordial-Order/Tianshu-harness)
 [![Forum](https://img.shields.io/badge/forum-tianshu.club-2563eb)](https://tianshu.club/)
 
-[中文](README.md) · English
+**[30-Second Install](#30-second-install)** · **[Live Demo](#live-demo)** · **[Core Capabilities](#core-capabilities)** · **[Presentation-Only Contract](#presentation-only-contract)** · **[Everyday Commands](#everyday-commands)** · **[16 Built-in Themes](#16-built-in-themes)** · **[Docs](#documentation)** · **[中文](README.md)**
 
-![dsh-tianshu-tui terminal interface](docs/promo.png)
+</div>
 
-`dsh-tianshu-tui` is an interactive terminal UI plugin for the official [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Its lightweight, purpose-built ANSI renderer delivers streaming Markdown, tool cards, session restore and rewind, image and vision bridging, LSP diagnostics, 16 themes, and a complete slash-command and keyboard interface.
+![dsh-tianshu-tui live demo in Warp](docs/promo-demo.gif)
 
-It is a **presentation-only plugin**: agent state comes from the session event stream. It does not run a second agent loop or silently inject its own prompts or tools.
+<div align="center">
 
-## What you get
+**[🎬 Watch Full 60fps Warp Product Showcase (HD MP4)](https://github.com/Primordial-Order/dsh-tianshu-tui/releases/download/v1.0.0-rc.12/promo-warp.mp4)** · **[View HD Hero Snapshot](docs/promo.png)**
 
-| Capability | What it enables |
-|---|---|
-| **Fluid conversations and tool views** | Streaming Markdown, collapsible reasoning, grouped parallel tools, structured diffs, turn timing, and token metrics |
-| **A complete session workspace** | Restore, switch, fork, rewind, and export sessions; queue messages while running or steer the active turn |
-| **Efficient input** | Slash menu, `@` path completion, history search, multi-line paste, external editor, and optional Vim keybindings |
-| **Images and vision** | Paste and preview images inline; vision models receive them directly, while text-only models can use a vision bridge |
-| **Agent control panels** | Approval diffs, plan mode, goals, tasks, skills, subagents, and workflow state in one place |
-| **A customizable development environment** | 16 themes, LSP diagnostics, project memory, MCP browsing, and live model/reasoning-effort switching |
+</div>
 
-## Quickstart
+`dsh-tianshu-tui` is an interactive terminal UI plugin purpose-built for the official **DeepSeek Harness (`dsh`)**. Powered by a lightweight single-writer ANSI rendering engine, it upgrades official `dsh` with ≤16ms first-token streaming Markdown, inline structured diff approvals, a unified subagent & workflow activity band, inline clipboard image previews, two-stage conversation + file time-travel rewind, LSP diagnostics, and 16 live-preview themes — **without running a shadow agent loop or injecting hidden prompts or tools**.
 
-### Requirements
+---
 
-| Component | Currently validated version |
-|---|---|
-| Node.js | `>=24.9.0` |
-| Package manager | [`pnpm`](https://pnpm.io/installation) installs the plugin (the host profile resolves its dependencies; enable with `corepack enable`). **Repo development and CI use `npm`; `package-lock.json` is the only lockfile** |
-| DeepSeek Harness | `@deepseek-ai/dsh@0.4.0-rc.1` (current npm `latest` and `next` channel version) |
-| This plugin | `@huiliyi37/dsh-tianshu-tui@1.0.0-rc.11` |
+## 30-Second Install
 
-> This plugin's `engines.dsh` declares `>=0.4.0-rc.1 <0.5.0-0` (the `0.4.0` patch line); the install commands pin `0.4.0-rc.1`, the version validated for this branch, instead of following a moving tag so the host never runs an untested pair. Within the `0.4.0` patch line no matching plugin release is needed. This package is not a standalone CLI.
+### Option 1: One-Click Installer & Launcher (Recommended)
 
-### One-click install (recommended)
-
-The installer checks Node/pnpm, installs the official CLI, wires the plugin, and launches it:
+Checks Node.js / pnpm, wires an isolated `tui` profile for official `dsh`, and launches right into the terminal UI:
 
 ```sh
 # macOS / Linux
@@ -56,37 +47,94 @@ bash <(curl -fsSL https://raw.githubusercontent.com/Primordial-Order/dsh-tianshu
 powershell -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/Primordial-Order/dsh-tianshu-tui/main/scripts/install-tui.ps1 | iex"
 ```
 
-To install without launching, append `--no-launch` on macOS/Linux. On Windows, clone the repository and run `powershell -ExecutionPolicy Bypass -File scripts\install-tui.ps1 -NoLaunch`.
+> Install without launching: append `--no-launch` on macOS / Linux, or clone the repo on Windows and run `powershell -ExecutionPolicy Bypass -File scripts\install-tui.ps1 -NoLaunch`.
 
-### Manual install
+### Option 2: Manual Setup via Official `dsh` CLI
 
 ```sh
-# 1. Add the plugin to an isolated tui profile
+# 1. Add the plugin to an isolated tui profile (leaves your default Web/CLI profile untouched)
 pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
 
-# 2. Launch
+# 2. Launch official dsh with the tui profile
 pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 --profile tui
 ```
 
-Follow the first-run guide to configure an API key, or enter `/key`. The **dsh-tianshu-tui** welcome screen confirms a successful install. Quit with `Ctrl+Q` or `/exit`.
+Follow the first-run guide or type `/key` to configure your model API key. Seeing the pixel whale and **dsh-tianshu-tui** welcome screen confirms setup; quit anytime with `Ctrl+Q` or `/exit`.
 
-> If an old global `dsh` causes `ERR_FS_EISDIR`, or npm 11 runs out of heap while installing the large host dependency tree, use the `pnpm dlx` commands above. See [Getting started](docs/getting-started.en.md) for alternative setups and troubleshooting.
+<details>
+<summary><strong>Requirements, Host Compatibility Gate (engines.dsh), and Troubleshooting</strong></summary>
 
-## Everyday commands
+| Component | Validated Version |
+|---|---|
+| **Node.js** | `>=24.9.0` |
+| **Package Manager** | [`pnpm`](https://pnpm.io/installation) for installing plugins into host profiles (enable via `corepack enable`); **repository development & CI use `npm` with `package-lock.json` as the sole lockfile** |
+| **Official Host** | `@deepseek-ai/dsh@0.4.0-rc.1` (`engines.dsh` accepts the full `>=0.4.0-rc.1 <0.5.0-0` patch line) |
+| **This Plugin** | `@huiliyi37/dsh-tianshu-tui@1.0.0-rc.12` |
 
-### Common commands
+- Install commands pin the end-to-end validated `@deepseek-ai/dsh@0.4.0-rc.1` build rather than a moving tag so you never boot an untested host/plugin pair; patch bumps within the `0.4.0` line require no matching plugin release.
+- If a stale global `dsh` binary triggers `ERR_FS_EISDIR`, or npm 11 runs out of heap resolving the host tree, use the `pnpm dlx` commands above. See [Getting Started](docs/getting-started.en.md) for clean-environment recipes and troubleshooting.
+
+</details>
+
+---
+
+## Live Demo
+
+Recorded live inside **Warp**, the showcase above walks through a complete coding loop in a single session:
+
+1. **Pixel-Whale Cockpit & `@` Context Completion**: Instant startup readiness check (`API Key ✓ · Git ✓`), `@` fuzzy path completion, and automatic file-context expansion.
+2. **≤16ms First-Token Streaming & Collapsible Thinking**: Synchronous first-delta frame merge, `Ctrl+O` live reasoning expand/collapse, and real-time bottom metrics (**cache hit rate e.g. `97%` · context watermark · tokens · elapsed time**).
+3. **Inline Red/Green Diff Approvals & Mode Cycling**: Structured inline diffs render directly above the input rail before edits apply, backed by a 6-tier decision gradient and `Shift+Tab` cycling (`normal → plan → always-approve`).
+4. **Fuzzy Command Palette, 16 Live Themes & Time-Travel Rewind**: `Ctrl+P` searches 40 domain-grouped commands; `/theme` repaints the entire historical transcript in milliseconds; double-pressing `Esc` opens two-stage conversation + file rollback.
+
+---
+
+## Core Capabilities
+
+| Pillar | How It Upgrades Official `dsh` |
+|---|---|
+| **⚡ Sub-Frame Streaming & Reasoning Clarity** | Single-writer ANSI engine with synchronous first-delta flush (≤16ms first-character latency); streaming Markdown, syntax-highlighted code fences, LaTeX-to-Unicode math rendering, `Ctrl+O` collapsible thinking, live prompt-cache hit rates, and per-model cost breakdowns (`/cost`). |
+| **🛡️ Inline Diff Approvals & Autonomy Modes** | Pending edits render red/green structured diffs inline (Bash tools show `$ command` previews + hazard callouts); 6-tier decision keys (`y` once · `p` allow command prefix · `t` remember tool · `a` session allow-all · `n` deny · `f` deny with steering feedback); `Shift+Tab` mode cycling. |
+| **🎛️ Multi-Agent, Todo & Mid-Turn Control** | Unified activity band above the composer tracks `◐ N subagents · M workflows` with live tool/token/time counters alongside `/todos` sticky cards; supports local message queuing while running (`↑` recalls), `Ctrl+T` / `/steer` non-disruptive steering, `Ctrl+Enter` interrupt-and-send, and `/btw` side queries. |
+| **⏪ Time-Travel Session Workspace** | Double-tap `Esc` when idle (or `/rewind`) for two-stage rollback (conversation truncation + optional file revert); `/fork` lossless branching, `Ctrl+S` / `/session` grouped picker, `/scroll` full-screen searchable transcript viewer, `/compact` context compaction, and `/export` to Markdown. |
+| **🖼️ Native Terminal Vision & IDE-Grade Input** | `Ctrl+V` pastes clipboard images with inline half-block pixel previews (direct pass-through for vision models, automatic vision-bridge fallback for text models, plus [`vision-ask`](vision-ask/README.md) follow-up interrogation); `@` fuzzy path completion, `/` command + skill menu (`🧭`), Fish-style ghost history, full optional Vim modal editing, built-in LSP diagnostics, and `/remember` project memory. |
+| **🎨 16 Live-Preview Themes & Universal Fallback** | `/theme` picker previews palettes live on arrow navigation and repaints historical messages on confirm, plus `~/.dsh-tui/themes/*.json` custom themes with WCAG contrast checks; degrades gracefully across truecolor, 16-color, `NO_COLOR`, wide CJK glyphs, and narrow terminals. |
+
+---
+
+## Presentation-Only Contract
+
+`dsh-tianshu-tui` strictly honors a **Presentation-Only Plugin** boundary on top of official DeepSeek Harness:
+
+- **Zero Core Hijacking**: Never runs a second agent loop, never injects private prompts, hidden tools, or shadow context, and never mutates model request payloads — agent intelligence and behavior stay 100% identical to upstream `dsh`.
+- **Single Event-Stream Truth**: Live streaming turns, theme repaints, and restored sessions all project through the exact same session event bridge.
+- **Explicit Service Degradation**: When optional host services are absent, panels display a clear explanation and setup hint instead of failing silently or blocking startup.
+
+See the [Architecture Guide](docs/architecture.en.md) and [ADAPTER.md](ADAPTER.md) for full layer and service contract details.
+
+---
+
+## Everyday Commands
+
+### Common Commands
 
 | Command | Action |
 |---|---|
-| `/session` | Create, list, switch, or restore sessions |
-| `/fork` · `/rewind` | Explore a branch or roll back to a previous message boundary |
-| `/model` · `/effort` | Switch the current session's model and reasoning effort |
-| `/preset` | Inspect or switch standard / PTC / minimal / creative presets |
-| `/status` · `/tasks` · `/subagents` | Inspect goals, tasks, and subagent state |
-| `/theme` · `/density` | Change the theme or compact rendering |
-| `/scroll` · `/export` | Browse the full transcript or export Markdown |
+| `/session` | Open grouped session picker, or create, list, switch, and restore sessions |
+| `/fork` · `/rewind` | Branch history to explore an alternative, or roll back conversation + file edits |
+| `/model` · `/effort` | Interactively switch session model and reasoning effort (`S` saves startup default) |
+| `/preset` | Inspect or switch official `standard` / `code` (PTC) / `minimal` / `cordis` presets |
+| `/status` · `/todos` · `/tasks` · `/subagents` | Inspect goals, sticky todo cards, background jobs, and subagent delegation trees |
+| `/theme` · `/density` · `/info` | Live-switch 16 themes, compact tool cards, and footer telemetry density |
+| `/key` · `/doctor` · `/lsp` · `/mcp` | Configure provider API keys, run terminal diagnostics, inspect LSP & MCP tools |
+| `/scroll` · `/compact` · `/export` | Search full transcript history, compact context, or export Markdown |
 
-### Keyboard shortcuts
+See the [Interaction Guide](docs/interaction.en.md) for all 40 slash commands, approval keys, Vim bindings, and terminal protocols (press `Ctrl+P` anytime for the fuzzy command palette or `Ctrl+.` for the live keymap overlay).
+
+<details>
+<summary><strong>⌨️ Expand Full Keyboard Shortcut Reference (23 Shortcuts)</strong></summary>
+
+### Keyboard Shortcuts
 
 | Key | Action |
 |---|---|
@@ -114,80 +162,79 @@ Follow the first-run guide to configure an API key, or enter `/key`. The **dsh-t
 | `t` | Approval card: remember this tool for the session |
 | `a` | Approval card: allow for this session |
 
-See the [interaction guide](docs/interaction.en.md) for every command, approval action, Vim binding, and terminal-protocol detail.
+</details>
 
-## Updating
+---
 
-npm installs check for updates at startup. You can also run `/update` inside the TUI. Set `DSH_TUI_SKIP_UPDATE=1` to disable the startup check.
+## 16 Built-in Themes
+
+Run `/theme` inside the TUI to live-preview palettes with `↑`/`↓` (`Enter` applies to the current session; `S` saves as your startup default):
+
+| Style Family | Built-in Palettes |
+|---|---|
+| **Modern Pro Dark** | **graphite** (ice-cyan neutral default) · **cobalt** (cool oklch neutral) · **slate** (low-glare teal) · **midnight** (GitHub dark) · **antigravity** (crisp azure) |
+| **Celestial & Eastern Star-Chart** | **tianshu** (ink-black, star-gold & vermilion) · **ziwei** (imperial purple & cinnabar) · **observatory** (five-element star grey) · **starfield** (nebula violet) · **dawn** (morning star blue-gold) |
+| **Classic & High-Contrast** | **claude** (classic warm amber) · **gemini** (indigo-violet & aurora mint) · **cyberpunk** (high-contrast neon) · **pastel** (soft low-saturation) |
+| **Light Terminal Friendly** | **paper** (daylight paper white with darkened semantic tokens) · **light-ansi** (pure 16-color light terminal palette) |
+
+See [Themes](docs/themes.en.md) for palette details and custom JSON theme authoring.
+
+---
+
+## Updating & Release Notes
+
+npm installs check for updates automatically on startup (disable via `DSH_TUI_SKIP_UPDATE=1`). You can also run `/update` to check manually or `/changelog` to read release notes in-app:
 
 ```sh
 pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
 ```
 
-Current release: **[`1.0.0-rc.11`](https://github.com/Primordial-Order/dsh-tianshu-tui/releases/tag/v1.0.0-rc.11)**, adapted to host `0.4.0-rc.1`. This release moves `engines.dsh` and host peers to `>=0.4.0-rc.1 <0.5.0-0` (Cordis `~4.3.0`), drops the retired upstream `dsh-workflow*` entries, aligns session forking (`agents.createFromData`) and the `compaction` / `jobs` / `permissionPresets` service seams, checks remote `engines.dsh` before startup self-updates, unblocks pnpm 12 `pnpm dlx` interactive build prompts in the installer scripts, and refines Markdown list-item glyphs and metrics cache-hit silence thresholds.
+Current release: **[`1.0.0-rc.12`](https://github.com/Primordial-Order/dsh-tianshu-tui/releases/tag/v1.0.0-rc.12)** (validated on official host `@deepseek-ai/dsh@0.4.0-rc.1`, Cordis `~4.3.0`). Introduces the refreshed TUI visual design (balanced 44-column ASCII title tier for CJK terminals with explicit `dsh-tianshu-tui` identity and green readiness checks, theme-linked composer rails with embedded `◈ plan` / `⚡ auto` mode pills, clean `● normal` / `◈ plan` / `⚡ auto` footer badges, sleek `━─` context meters, semantic top-bar hierarchy, and `✓` tool cards with `+N −M` inline diff stat badges), building on full `0.4.0` host contract support and `engines.dsh` self-update safety. Full history in [CHANGELOG.md](CHANGELOG.md).
 
-> **Upgrading from `1.0.0-rc.10` or earlier**: because this release targets the `0.4.0` host line, update your `dsh` launch and install commands from `@deepseek-ai/dsh@0.2.2-rc.5` to `@deepseek-ai/dsh@0.4.0-rc.1` (or rerun the one-click installer above).
+> **Upgrading from `1.0.0-rc.10` or earlier**: this release targets the `0.4.0` host line — update your `dsh` launch and install commands from `@deepseek-ai/dsh@0.2.2-rc.5` to `@deepseek-ai/dsh@0.4.0-rc.1` (or rerun the one-click installer above).
 
-Upgrade by running `/update` and restarting, or rerun the `plugin add` command above. See [CHANGELOG.md](CHANGELOG.md) for the full release history, or run `/changelog` inside the TUI.
+---
 
 ## Documentation
 
-| Document | What it covers |
+| Document | What It Covers |
 |---|---|
-| [Getting started](docs/getting-started.en.md) | Installation, launch, clean environments, and troubleshooting |
-| [Interaction](docs/interaction.en.md) | Commands, keybindings, panels, and input methods |
-| [Configuration](docs/configuration.en.md) | Assembly options, environment variables, presets, and runtime settings |
-| [Themes](docs/themes.en.md) | Built-in palettes, custom colors, and terminal fallbacks |
-| [Plugin ecosystem](docs/plugins.en.md) | Companion plugins and extension points |
-| [Architecture](docs/architecture.en.md) · [Adapter contract](ADAPTER.md) | Layers, event flow, service dependencies, and presentation boundaries |
-| [VS Code](docs/vscode.en.md) | Running in the VS Code terminal |
-| [Contributing](CONTRIBUTING.en.md) · [Developing](DEVELOPING.md) | Local development, build, test, and release workflows |
+| [Getting Started](docs/getting-started.en.md) | Installation, launch, clean isolated profiles, and troubleshooting |
+| [Interaction Guide](docs/interaction.en.md) | All 40 commands, keybindings, approval panels, and input mechanics |
+| [Configuration](docs/configuration.en.md) | Assembly options, environment variables, presets, and persisted preferences |
+| [Themes](docs/themes.en.md) | 16 built-in palettes, custom JSON palettes, and terminal color fallbacks |
+| [Plugin Ecosystem](docs/plugins.en.md) | Companion [`vision-ask`](vision-ask/README.md) plugin and extension hooks |
+| [Architecture](docs/architecture.en.md) · [Adapter Contract](ADAPTER.md) | Rendering layers, event projections, host service dependencies, and boundaries |
+| [VS Code](docs/vscode.en.md) | Recommended settings for the VS Code integrated terminal |
+| [Contributing](CONTRIBUTING.en.md) · [Developing](DEVELOPING.md) | Offline local dev (`./scripts/dev.sh`), architecture guards, and release pipeline |
 
-## Design principles
+## Known Limitations & Contributing
 
-- **Event-driven**: all rendered state derives from session events; live rendering and restored transcripts share the same bridge.
-- **Presentation boundaries**: no private prompt, tool, or context surfaces, and no direct mutation of agent request bodies.
-- **Explicit degradation**: missing optional host services produce an actionable message instead of a blank panel or a startup failure.
-- **Terminal-friendly**: supports narrow screens, 16-color terminals, and `NO_COLOR`, with handling for wide CJK text, long output, and streaming refreshes.
-
-See the [architecture guide](docs/architecture.en.md) and [ADAPTER.md](ADAPTER.md) for implementation details and boundary constraints.
-
-## Known limitations
-
-- Re-interrogating images with `ask_image` requires the companion [`vision-ask`](vision-ask/README.md) plugin; basic image submission and vision bridging do not.
-- LSP servers start lazily but may remain resident in large repositories; `rootUri` follows the first session's working directory after a session switch.
-- Upstream schedule depends on the Web `sessionController`, so this TUI does not mount that tool surface yet.
-
-## Contributing
-
-Issues and pull requests are welcome. Read the [contribution guide](CONTRIBUTING.en.md) first, then run:
+- **Current Scope**: Follow-up image interrogation via `ask_image` requires the companion [`vision-ask`](vision-ask/README.md) plugin (basic image submission and vision bridging do not); LSP servers start lazily and retain the first session's `rootUri` across session switches; upstream `schedule` currently depends on Web `sessionController` and is not mounted in TUI mode.
+- **Contributing**: Issues and pull requests are welcome! Read the [Contribution Guide](CONTRIBUTING.en.md) first and verify all four gates before submitting:
 
 ```sh
-npm run typecheck
-npm test
-npm run build
+npm run lint && npm run typecheck && npm test && npm run build
 ```
 
-## Official site and community
+## Official Site, Community & Ecosystem
 
-| Destination | About |
+| Official Channels | About |
 |---|---|
-| **[Tianshu Harness website](https://tianshuharness.com/)** | Official website and project overview |
-| **[Tianshu-harness upstream](https://github.com/Primordial-Order/Tianshu-harness)** | Upstream source code, issues, and releases |
-| **[Tianshu forum](https://tianshu.club/)** | User discussions, experience sharing, and support |
+| **[Tianshu Harness Website](https://tianshuharness.com/)** | Official overview, feature tour, and updates |
+| **[Tianshu-harness Upstream](https://github.com/Primordial-Order/Tianshu-harness)** | Upstream terminal renderer source, issues, and roadmap |
+| **[Tianshu Forum](https://tianshu.club/)** | User discussions, workflow tips, and Q&A |
 
-## Community ecosystem
-
-| Project | About |
+| DeepSeek Harness Ecosystem | About |
 |---|---|
-| [dshfind](https://dshfind.com/zh) | Chinese DeepSeek Harness learning and plugin community |
-| [dsh-web-ui](https://github.com/zhu1090093659/dsh-web-ui) | DSH Web UI plugins and skins |
+| [dshfind](https://dshfind.com/zh) | DeepSeek Harness Chinese learning and plugin directory |
+| [dsh-web-ui](https://github.com/zhu1090093659/dsh-web-ui) | DSH Web UI plugins and skin collection |
 | [dsh-TUI](https://github.com/ccch1mneyyy/dsh-TUI) | Claude Code-style fullscreen terminal plugin |
 | [deepseek-harness-ux](https://github.com/ayuanwong/deepseek-harness-ux) | Focused progress and automatic history folding for long tasks |
 | [DSH-better-sidebar](https://github.com/omdsh-dev/DSH-better-sidebar) | Sidebar workbench for files, terminals, Git, and subagents |
 | [DSH Desktop](https://github.com/anywhere-labs/deepseek-harness-desktop) | Community desktop client with remote task control |
-| [dsh-whale-report](https://github.com/SenmuuuuW/dsh-whale-report) | Session, cost, tool-call, and risk reports |
+| [dsh-whale-report](https://github.com/SenmuuuuW/dsh-whale-report) | Session, cost, tool-call, and risk analytics reports |
 
-## License and provenance
+## License & Provenance
 
-Open source under [Apache-2.0](LICENSE). The terminal renderer evolved from the author's [Tianshu-harness](https://github.com/Primordial-Order/Tianshu-harness). See [SOURCE-MAP.md](SOURCE-MAP.md) and [NOTICE](NOTICE) for file-level provenance and modification notices.
+Open source under [Apache-2.0](LICENSE). The terminal rendering engine evolved from the author's [Tianshu-harness](https://github.com/Primordial-Order/Tianshu-harness) project and continues to advance for the official `dsh` plugin ecosystem. See [SOURCE-MAP.md](SOURCE-MAP.md) and [NOTICE](NOTICE) for file-level provenance and modification records.

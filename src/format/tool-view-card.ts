@@ -20,6 +20,7 @@ import { truncationHint } from '../truncation-marker.js'
 import { hiddenLinesMarker } from './hidden-lines.js'
 import { parseToolArguments } from './tool-meta.js'
 import {
+  formatDiffStatBadge,
   formatToolCard,
   formatToolCardHeader,
   getDefaultMaxLines,
@@ -163,14 +164,16 @@ function diffCard(
 ): string[] {
   const toolInput = parseToolArguments(input.argumentsRaw)
   const title = view.title ?? input.callView?.title ?? toolCardTitle(input.toolName, toolInput)
+  const { adds, dels } = fileDiffStats(view.diffs)
+  const badge = input.isError ? undefined : formatDiffStatBadge(adds, dels, theme)
   const lines: string[] = [formatToolCardHeader({
     toolName: input.toolName,
     title,
     isError: input.isError,
     ...(input.elapsedMs === undefined ? {} : { elapsedMs: input.elapsedMs }),
+    ...(badge === undefined ? {} : { badge }),
   }, theme)]
 
-  const { adds, dels } = fileDiffStats(view.diffs)
   const statsLine = color(`${view.diffs.length} 处修改 (+${adds} −${dels})`, theme.muted)
   if (input.compact === true || (input.expanded !== true && adds + dels > DIFF_FOLD_CHANGES)) {
     lines.push(...indentToolBody([statsLine], '', theme))

@@ -170,11 +170,13 @@ describe('formatEnvCheckLine（环境检查紧凑行）', () => {
     return { hasApiKey: true, isGitRepo: true, themeName: 'graphite', cols: 100, ...over }
   }
 
-  it('单行：主题名 · API Key ✓ · Git ✓，居中且宽度守恒', () => {
+  it('单行：主题名 · API Key ✓ · Git ✓，居中且宽度守恒（✓ 单独 success 着色）', () => {
     const [line] = formatEnvCheckLine(env(), fakeTheme())
     const text = plain([line!])[0]
     expect(text!.trim()).toBe('graphite · API Key ✓ · Git ✓')
     expect(text!.indexOf('graphite')).toBeGreaterThan(0) // 居中（前导空格）
+    expect(line).toContain('\x1B[38;2;51;51;51m✓') // success #333333
+    expect(line).toContain('\x1B[38;2;119;119;119m') // muted #777777
     expect(displayWidth(line!)).toBeLessThanOrEqual(100)
   })
 

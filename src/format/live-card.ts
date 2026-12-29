@@ -49,7 +49,7 @@ export function liveCardGlyph(status: LiveCardStatus, opts?: LiveCardGlyphOption
     case 'error':
       return ascii ? 'x' : '✗'
     case 'success':
-      return '›'
+      return ascii ? '+' : '✓'
     case 'running': {
       if (opts?.tick !== undefined) {
         if (ascii) {

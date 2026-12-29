@@ -98,7 +98,7 @@ describe('formatBlueWelcomeHero（降级矩阵）', () => {
     expect(formatBlueWelcomeHero(input({ whale: [] }), fakeTheme())).toEqual([])
   })
 
-  it('legacy conhost（full 宽度档）→ 文字标题 + 隔点像素，坐标与宽度守恒', () => {
+  it('legacy conhost（full 宽度档）→ 44 列纯 ASCII 标题（窄窗退文字档）+ 隔点像素，宽度守恒', () => {
     process.env.RIVET_AMBIGUOUS_WIDTH = 'full'
     const width = 120
     const whale = blueWhale(width)
@@ -106,18 +106,24 @@ describe('formatBlueWelcomeHero（降级矩阵）', () => {
     const text = plain(lines)
     expect(lines.length).toBeGreaterThan(0)
     expect(text.some(line => /[▀▄█]/.test(line))).toBe(true)
-    expect(text.some(line => line.includes('DeepSeek'))).toBe(true)
-    expect(text.some(line => line.includes('Harness'))).toBe(true)
+    expect(text.some(line => line.includes('____'))).toBe(true)
+    expect(text.some(line => line.includes('< Harness >'))).toBe(true)
     expect(text.join('\n')).not.toContain('╗')
-    const title = text.find(line => line.includes('DeepSeek'))!
+    const sub = text.find(line => line.includes('< Harness >'))!
     const indent = Math.max(0, Math.floor((width - BLUE_WHALE_COLS) / 2))
     const leftW = Math.max(0, ...whale.map(line => {
       const leading = line.match(/^ */)?.[0].length ?? 0
       return displayWidth(line.slice(Math.min(indent, leading)))
     }))
-    expect(title.startsWith(' '.repeat(CHROME_GUTTER))).toBe(true)
-    expect(displayWidth(title.slice(0, title.indexOf('DeepSeek')))).toBe(CHROME_GUTTER + leftW + 3)
+    expect(sub.startsWith(' '.repeat(CHROME_GUTTER))).toBe(true)
+    expect(displayWidth(sub.slice(0, sub.indexOf('< Harness >')))).toBe(CHROME_GUTTER + leftW + 3)
     for (const line of lines) expect(displayWidth(line)).toBeLessThanOrEqual(width)
+
+    // full 宽度档窄窗（rightW < 44）自动回落文字 lockup
+    const narrowLines = formatBlueWelcomeHero(input({ width: 88, whale: blueWhale(88) }), fakeTheme())
+    const narrowText = plain(narrowLines)
+    expect(narrowText.some(line => line.includes('DeepSeek'))).toBe(true)
+    for (const line of narrowLines) expect(displayWidth(line)).toBeLessThanOrEqual(88)
   })
 
   it('门禁边界值恰好满足 → 出画', () => {
@@ -133,7 +139,7 @@ describe('formatBlueWelcomeHero（布局与内容）', () => {
     for (const artLine of [...BLUE_TITLE_ART.wide.title, ...BLUE_TITLE_ART.wide.subtitle]) {
       expect(text.some(line => line.includes(artLine))).toBe(true)
     }
-    expect(text.some(l => l.includes('@tianshu · v0.1.2-rc.28'))).toBe(true)
+    expect(text.some(l => l.includes('dsh-tianshu-tui · v0.1.2-rc.28'))).toBe(true)
     expect(text.some(l => l.includes('graphite · API Key ✓ · Git ✓'))).toBe(true)
     expect(text.some(l => l.includes('Tips'))).toBe(true)
     expect(text.some(l => l.includes('ctrl+n'))).toBe(true)
@@ -144,9 +150,9 @@ describe('formatBlueWelcomeHero（布局与内容）', () => {
     expect(text[0]!.startsWith(' '.repeat(CHROME_GUTTER))).toBe(true)
   })
 
-  it('version 缺省：@tianshu 标识行不带版本', () => {
+  it('version 缺省：dsh-tianshu-tui 标识行不带版本', () => {
     const text = plain(formatBlueWelcomeHero(input(), fakeTheme()))
-    const tag = text.find(l => l.includes('@tianshu'))
+    const tag = text.find(l => l.includes('dsh-tianshu-tui'))
     expect(tag).toBeDefined()
     expect(tag).not.toContain('· v')
   })
@@ -173,10 +179,16 @@ describe('formatBlueWelcomeHero（布局与内容）', () => {
     expect(BLUE_TITLE_MIN_COLS).toBe(33)
   })
 
-  it('标题选档：wide 放不下时用完整 DeepSeek / Harness 文字 lockup', () => {
+  it('标题选档：wide 放不下走 mid ASCII 艺术字，再窄走 DeepSeek / Harness 文字 lockup', () => {
     const wide = plain(formatBlueWelcomeHero(input({ width: 120, rows: 27 }), fakeTheme()))
     expect(wide.some(l => l.includes('╗'))).toBe(true)
-    for (const width of [99, BLUE_HERO_MIN_COLS]) {
+
+    const mid = plain(formatBlueWelcomeHero(input({ width: 99, rows: 27 }), fakeTheme()))
+    expect(mid.some(l => l.includes('____'))).toBe(true)
+    expect(mid.some(l => l.includes('< Harness >'))).toBe(true)
+    expect(mid.join('\n')).not.toContain('╗')
+
+    for (const width of [92, BLUE_HERO_MIN_COLS]) {
       const text = plain(formatBlueWelcomeHero(input({ width }), fakeTheme()))
       expect(text.some(l => l.includes('DeepSeek'))).toBe(true)
       expect(text.some(l => l.includes('Harness'))).toBe(true)
@@ -215,7 +227,7 @@ describe('formatBlueWelcomeHero（布局与内容）', () => {
     }
   })
 
-  it('分段配色：标题 brandColor、副标 secondary、@tianshu muted', () => {
+  it('分段配色：标题 brandColor、副标 secondary、dsh-tianshu-tui muted', () => {
     const joined = formatBlueWelcomeHero(input(), fakeTheme()).join('\n')
     expect(joined).toContain('238;238;238') // brandColor #eeeeee
     expect(joined).toContain('34;34;34') // secondary #222222

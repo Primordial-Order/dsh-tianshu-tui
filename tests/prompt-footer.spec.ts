@@ -41,15 +41,21 @@ describe('formatPromptFooter', () => {
     expect(line).toContain('ctrl+p')
   })
 
-  it('planActive：mode 段含 [plan]', () => {
+  it('planActive：独立互斥徽标 ◈ plan（不混杂 normal）', () => {
     const [line = ''] = plain(formatPromptFooter(base({ planActive: true }), fakeTheme()))
-    expect(line).toContain('normal [plan]')
+    expect(line).toContain('◈ plan')
+    expect(line).not.toContain('normal')
   })
 
-  it('planPending：mode 段含 [plan…]（优先于 planActive）', () => {
+  it('planPending：独立互斥徽标 ◈ plan…（优先于 planActive），alwaysApprove 为 ⚡ auto，支持 ascii 降级', () => {
     const [line = ''] = plain(formatPromptFooter(base({ planActive: true, planPending: true }), fakeTheme()))
-    expect(line).toContain('[plan…]')
-    expect(line).not.toContain('[plan] ·')
+    expect(line).toContain('◈ plan…')
+    expect(line).not.toContain('normal')
+    const [autoLine = ''] = plain(formatPromptFooter(base({ alwaysApprove: true }), fakeTheme()))
+    expect(autoLine).toContain('⚡ auto')
+    expect(autoLine).not.toContain('normal')
+    const [asciiLine = ''] = plain(formatPromptFooter(base({ ascii: true }), fakeTheme()))
+    expect(asciiLine).toContain('* normal')
   })
 
   it('approvalPending：快捷键换成审批决策键位（y/p/t/a/n/f/esc）', () => {
@@ -79,10 +85,10 @@ describe('formatPromptFooter', () => {
     const [mid = ''] = plain(formatPromptFooter(base({ width: 20 }), fakeTheme()))
     expect(mid).toContain('normal')
     expect(mid).not.toContain('ctrl+p')
-    // 短提示（'shift+tab 模式循环' 18 列）放得下：6+3+18=27
+    // 短提示（'shift+tab 模式循环' 18 列）放得下：8+3+18=29
     const shortIdx = Array.from({ length: 30 }, (_, i) => i).find(i => footerTipForIndex(i).includes('shift+tab'))
     if (shortIdx !== undefined) {
-      const [short = ''] = plain(formatPromptFooter(base({ width: 27, tipIndex: shortIdx }), fakeTheme()))
+      const [short = ''] = plain(formatPromptFooter(base({ width: 29, tipIndex: shortIdx }), fakeTheme()))
       expect(short).toContain('shift+tab')
     }
   })
@@ -106,10 +112,10 @@ describe('formatPromptFooter', () => {
   })
 
   it('右侧段放不下：从后往前丢段，末尾段先丢', () => {
-    // 左段 'normal · / 命令 · ctrl+p 面板' 29 列；width 46 → 右段可用 17 列，
+    // 左段 '● normal · / 命令 · ctrl+p 面板' 31 列；width 48 → 右段可用 17 列，
     // 'AA · BB · CC · DD'（17 列）恰好放下，EE 起全部丢弃
     const [narrow = ''] = plain(formatPromptFooter(base({
-      width: 46,
+      width: 48,
       rightSegments: ['AA', 'BB', 'CC', 'DD', 'EE', 'FF', 'GG', 'HH', 'II', 'JJ', 'KK'],
     }), fakeTheme()))
     expect(narrow).toContain('normal')
@@ -145,17 +151,17 @@ describe('formatPromptFooter', () => {
   })
 
   it('右侧段恰好填满：pad=0 仍合并，不丢末段', () => {
-    // 新 hint 集下左侧满档 29 列；width 41 → 右段 12 列恰好 pad=0 合并。
+    // 左侧满档 31 列；width 43 → 右段 12 列恰好 pad=0 合并。
     const [line = ''] = plain(formatPromptFooter(base({
-      width: 41,
+      width: 43,
       rightSegments: ['xxxxxxxxxxxx'],
     }), fakeTheme()))
     expect(line).toContain('normal')
     expect(line).toContain('xxxxxxxxxxxx')
     expect(displayWidth(formatPromptFooter(base({
-      width: 41,
+      width: 43,
       rightSegments: ['xxxxxxxxxxxx'],
-    }), fakeTheme())[0] ?? '')).toBe(41)
+    }), fakeTheme())[0] ?? '')).toBe(43)
   })
 
   it('inspectOpen：快捷键换成 esc 关闭', () => {
@@ -171,10 +177,10 @@ describe('formatPromptFooter', () => {
     expect(line).toContain('/ 命令')
   })
 
-  it('雾蓝 chrome：mode 用 inactiveShimmer，提示用 subtle', () => {
+  it('主题联动 chrome：mode 用 secondary，提示用 muted（不占用 primary）', () => {
     const [line = ''] = formatPromptFooter(base(), fakeTheme())
-    expect(line).toContain('\x1B[38;2;170;178;194m')
-    expect(line).toContain('\x1B[38;2;94;102;115m')
+    expect(line).toContain('\x1B[38;2;34;34;34m')
+    expect(line).toContain('\x1B[38;2;119;119;119m')
     expect(line).not.toContain('\x1B[38;2;17;17;17m')
   })
 })
@@ -185,12 +191,12 @@ describe('审批态显式分级降级（中间档 → 固定位次丢段，y 恒
     plain(formatPromptFooter(base({ width, approvalPending: true }), fakeTheme()))[0] ?? ''
 
   it('120 列快照：全长文案，七个审批键位全在列', () => {
-    expect(approval(120)).toBe('normal · y 允许 · p 此命令不再问 · t 记住此工具 · a 全放行 · n 拒绝 · f 拒绝并说明 · esc 取消')
+    expect(approval(120)).toBe('● normal · y 允许 · p 此命令不再问 · t 记住此工具 · a 全放行 · n 拒绝 · f 拒绝并说明 · esc 取消')
   })
 
   it('80 列快照：中间档——长文案整体收缩为短文案，一段不丢', () => {
     const line = approval(80)
-    expect(line).toBe('normal · y 允许 · p 不再问 · t 记住 · a 放行 · n 拒绝 · f 拒绝说明 · esc 取消')
+    expect(line).toBe('● normal · y 允许 · p 不再问 · t 记住 · a 放行 · n 拒绝 · f 拒绝说明 · esc 取消')
     // 长文案已收缩（y/n/esc 本已最短，不在中间档收缩表内）
     expect(line).not.toContain('此命令不再问')
     expect(line).not.toContain('此工具')
@@ -199,25 +205,25 @@ describe('审批态显式分级降级（中间档 → 固定位次丢段，y 恒
   })
 
   it('60 列快照：中间档仍超宽 → 按位次丢段（esc、f 已丢）', () => {
-    expect(approval(60)).toBe('normal · y 允许 · p 不再问 · t 记住 · a 放行 · n 拒绝')
+    expect(approval(60)).toBe('● normal · y 允许 · p 不再问 · t 记住 · a 放行 · n 拒绝')
   })
 
   it('40 列快照：继续按位次丢（n、a 亦丢）', () => {
-    expect(approval(40)).toBe('normal · y 允许 · p 不再问 · t 记住')
+    expect(approval(40)).toBe('● normal · y 允许 · p 不再问 · t 记住')
   })
 
   it('丢段位次：esc → f → n → a → p → t（逐边界档各少一段）', () => {
-    expect(approval(76)).toBe('normal · y 允许 · p 不再问 · t 记住 · a 放行 · n 拒绝 · f 拒绝说明') // esc 先丢
-    expect(approval(65)).toBe('normal · y 允许 · p 不再问 · t 记住 · a 放行 · n 拒绝') // f 次丢
-    expect(approval(52)).toBe('normal · y 允许 · p 不再问 · t 记住 · a 放行') // n
-    expect(approval(43)).toBe('normal · y 允许 · p 不再问 · t 记住') // a
-    expect(approval(34)).toBe('normal · y 允许 · t 记住') // p
-    expect(approval(19)).toBe('normal · y 允许') // t 亦丢，y 仍留
+    expect(approval(76)).toBe('● normal · y 允许 · p 不再问 · t 记住 · a 放行 · n 拒绝 · f 拒绝说明') // esc 先丢
+    expect(approval(65)).toBe('● normal · y 允许 · p 不再问 · t 记住 · a 放行 · n 拒绝') // f 次丢
+    expect(approval(52)).toBe('● normal · y 允许 · p 不再问 · t 记住 · a 放行') // n
+    expect(approval(43)).toBe('● normal · y 允许 · p 不再问 · t 记住') // a
+    expect(approval(34)).toBe('● normal · y 允许 · t 记住') // p
+    expect(approval(19)).toBe('● normal · y 允许') // t 亦丢，y 仍留
   })
 
   it('y 保底恒留：丢段序不入队；极端窄宽退化为 mode 单段（宽度守恒优先）', () => {
-    expect(approval(15)).toBe('normal · y 允许')
-    expect(approval(14)).toBe('normal')
+    expect(approval(17)).toBe('● normal · y 允许')
+    expect(approval(16)).toBe('● normal')
   })
 
   it('审批态宽度守恒：任意宽度下每行显示宽度 ≤ width', () => {
@@ -229,16 +235,16 @@ describe('审批态显式分级降级（中间档 → 固定位次丢段，y 恒
   })
 
   it('自定义审批段（未登记 token）：无中间档原样保留，位次 6——核心键之后、y 之前丢', () => {
-    // 'normal · y 允许 · x 自定义动作' = 6+3+6+3+12 = 30 ≤ 40 全保留
+    // '● normal · y 允许 · x 自定义动作' = 8+3+6+3+12 = 32 ≤ 40 全保留
     const wide = plain(formatPromptFooter(base({
       width: 40, approvalPending: true, approvalHints: ['y 允许', 'x 自定义动作'],
     }), fakeTheme()))[0] ?? ''
-    expect(wide).toBe('normal · y 允许 · x 自定义动作')
+    expect(wide).toBe('● normal · y 允许 · x 自定义动作')
     // 收窄：自定义段先于 y 丢，y 恒留
     const narrow = plain(formatPromptFooter(base({
       width: 24, approvalPending: true, approvalHints: ['y 允许', 'x 自定义动作'],
     }), fakeTheme()))[0] ?? ''
-    expect(narrow).toBe('normal · y 允许')
+    expect(narrow).toBe('● normal · y 允许')
   })
 })
 

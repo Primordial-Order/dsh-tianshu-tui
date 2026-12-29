@@ -52,25 +52,72 @@ describe('formatInputFrame（rails-only）', () => {
     expect(out.caretCol).toBe(2)
   })
 
-  it('plan 轨线用 warning 色', () => {
+  it('plan 轨线用 warning 色并嵌入 ◈ plan 顶轨胶囊', () => {
     const out = formatInputFrame({
-      columns: 20,
+      columns: 24,
       lines: ['❯ '],
       caretLine: 0,
       caretCol: 2,
       planActive: true,
     }, fakeTheme())
     expect(out.lines[0]).toContain('\x1B[38;2;68;68;68m')
+    expect(plain(out.lines)[0]).toContain('◈ plan')
+    expect(displayWidth(out.lines[0]!)).toBe(24)
   })
 
-  it('normal 轨线用雾蓝 promptBorder', () => {
+  it('planPending 优先于 planActive，alwaysApprove 用 error 色并嵌 ⚡ auto，ascii 与窄宽降级安全', () => {
+    const pending = formatInputFrame({
+      columns: 24,
+      lines: ['❯ '],
+      caretLine: 0,
+      caretCol: 2,
+      planActive: true,
+      planPending: true,
+    }, fakeTheme())
+    expect(plain(pending.lines)[0]).toContain('◈ plan…')
+    expect(displayWidth(pending.lines[0]!)).toBe(24)
+
+    const auto = formatInputFrame({
+      columns: 24,
+      lines: ['❯ '],
+      caretLine: 0,
+      caretCol: 2,
+      alwaysApprove: true,
+    }, fakeTheme())
+    expect(auto.lines[0]).toContain('\x1B[38;2;85;85;85m')
+    expect(plain(auto.lines)[0]).toContain('⚡ auto')
+    expect(displayWidth(auto.lines[0]!)).toBe(24)
+
+    const asciiAuto = formatInputFrame({
+      columns: 24,
+      lines: ['❯ '],
+      caretLine: 0,
+      caretCol: 2,
+      alwaysApprove: true,
+      separator: 'ascii',
+    }, fakeTheme())
+    expect(plain(asciiAuto.lines)[0]).toContain('! auto')
+    expect(displayWidth(asciiAuto.lines[0]!)).toBe(24)
+
+    const narrow = formatInputFrame({
+      columns: 14,
+      lines: ['❯ '],
+      caretLine: 0,
+      caretCol: 2,
+      planActive: true,
+    }, fakeTheme())
+    expect(plain(narrow.lines)[0]).not.toContain('plan')
+    expect(displayWidth(narrow.lines[0]!)).toBe(14)
+  })
+
+  it('normal 轨线跟随当前主题 dim 色', () => {
     const out = formatInputFrame({
       columns: 20,
       lines: ['❯ '],
       caretLine: 0,
       caretCol: 2,
     }, fakeTheme())
-    expect(out.lines[0]).toContain('\x1B[38;2;85;96;111m')
+    expect(out.lines[0]).toContain('\x1B[38;2;102;102;102m')
     expect(out.lines[0]).not.toContain('\x1B[38;2;34;34;34m')
   })
 
