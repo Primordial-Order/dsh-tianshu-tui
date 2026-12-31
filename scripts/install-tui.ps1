@@ -46,11 +46,11 @@ $AllowBuilds = @(
 )
 
 function Invoke-Dsh([string[]]$Args) {
-  # 宿主版本显式钉到本版实测的 0.4.0-rc.1；显式传齐 4 个 --allow-build 避免 pnpm 12 弹出交互构建菜单阻塞启动。
+  # 宿主版本显式钉到本版实测的 0.4.0-rc.2；显式传齐 4 个 --allow-build 避免 pnpm 12 弹出交互构建菜单阻塞启动。
   if (Get-Command pnpm -ErrorAction SilentlyContinue) {
-    & pnpm @AllowBuilds dlx @deepseek-ai/dsh@0.4.0-rc.1 @Args
+    & pnpm @AllowBuilds dlx @deepseek-ai/dsh@0.4.0-rc.2 @Args
   } else {
-    & npx -y pnpm @AllowBuilds dlx @deepseek-ai/dsh@0.4.0-rc.1 @Args
+    & npx -y pnpm @AllowBuilds dlx @deepseek-ai/dsh@0.4.0-rc.2 @Args
   }
   if ($LASTEXITCODE -ne 0) { Die "官方 CLI 调用失败（exit $LASTEXITCODE）。网络问题可换镜像：`$env:NPM_CONFIG_REGISTRY='https://registry.npmjs.org' 后重跑" }
 }
@@ -58,9 +58,9 @@ function Invoke-Dsh([string[]]$Args) {
 # 不 Die 的变体：调用方按 LASTEXITCODE 自行处理。
 function Invoke-DshNoDie([string[]]$Args) {
   if (Get-Command pnpm -ErrorAction SilentlyContinue) {
-    & pnpm @AllowBuilds dlx @deepseek-ai/dsh@0.4.0-rc.1 @Args
+    & pnpm @AllowBuilds dlx @deepseek-ai/dsh@0.4.0-rc.2 @Args
   } else {
-    & npx -y pnpm @AllowBuilds dlx @deepseek-ai/dsh@0.4.0-rc.1 @Args
+    & npx -y pnpm @AllowBuilds dlx @deepseek-ai/dsh@0.4.0-rc.2 @Args
   }
 }
 
@@ -96,7 +96,7 @@ if ($LASTEXITCODE -ne 0) {
 if ($NoLaunch) {
   Write-Host ""
   Write-Host "安装完成。启动："
-  Write-Host "  pnpm --allow-build=@deepseek-ai/dsh-subprocess-local --allow-build=koffi --allow-build=node-pty --allow-build=protobufjs dlx @deepseek-ai/dsh@0.4.0-rc.1 --profile tui"
+  Write-Host "  pnpm --allow-build=@deepseek-ai/dsh-subprocess-local --allow-build=koffi --allow-build=node-pty --allow-build=protobufjs dlx @deepseek-ai/dsh@0.4.0-rc.2 --profile tui"
   Write-Host "（或 pnpm 全局安装后直接：dsh --profile tui）"
   exit 0
 }

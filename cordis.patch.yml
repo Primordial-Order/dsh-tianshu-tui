@@ -6,7 +6,7 @@
 # 0.2.0：官方 `dsh-agent-presets`（文件根花名册）退场，改为
 # `dsh-agent-preset-registry`（声明注册表）+ 每预设一条 `dsh-agent-preset`
 # 声明行（声明式插件列表）。`agentPresets` 服务名与 mount/composeFrom/recompose
-# 接缝不变（preset-join.ts 的鸭式面继续命中）。预设声明与官方 web-app 0.4.0-rc.1
+# 接缝不变（preset-join.ts 的鸭式面继续命中）。预设声明与官方 web-app 0.4.0-rc.2
 # presets/*.patch.yml 对齐；schedule / progress-updates / tool-document 等仅属
 # web-app 的行按下方宿主约束裁剪。
 
@@ -42,7 +42,7 @@
     # 预设注册表在 0.3.0 的 base 里已是顶层占位行（disabled: true），同 id 再 insert
     # 会重复；这里不在 insert 里声明，改在文件尾部以覆盖式启用。
 
-    # ── shipped 预设声明（与官方 web-app 0.4.0-rc.1 presets/ 对齐，仅保留 dsh-base + 本包闭环行）
+    # ── shipped 预设声明（与官方 web-app 0.4.0-rc.2 presets/ 对齐，仅保留 dsh-base + 本包闭环行）
 
     - id: preset-standard
       name: '@deepseek-ai/dsh-agent-preset'
@@ -490,7 +490,7 @@
     default: standard
 
 # ── agent plane leaves the host (standard preset remounts these) ───────────
-# 与官方 web-app 0.4.0-rc.1 的 agent-plane 禁用清单对齐：注册表/存储类留在 host，
+# 与官方 web-app 0.4.0-rc.2 的 agent-plane 禁用清单对齐：注册表/存储类留在 host，
 # 模型面行由预设再挂。0.4.0 起 base 已移除 workflow-ptc 与 tool-workflow，
 # 相应禁用行同步移除。
 

@@ -9,7 +9,7 @@ VS Code 扩展;本文给出推荐的终端配置与常见问题。
 2. 在 VS Code 内置终端(Terminal → New Terminal)运行:
 
 ```sh
-pnpm --allow-build=@deepseek-ai/dsh-subprocess-local --allow-build=koffi --allow-build=node-pty --allow-build=protobufjs dlx @deepseek-ai/dsh@0.4.0-rc.1 --profile tui
+pnpm --allow-build=@deepseek-ai/dsh-subprocess-local --allow-build=koffi --allow-build=node-pty --allow-build=protobufjs dlx @deepseek-ai/dsh@0.4.0-rc.2 --profile tui
 ```
 
 ## 推荐终端设置

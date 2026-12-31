@@ -53,10 +53,10 @@ powershell -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.c
 
 ```sh
 # 1. Add the plugin to an isolated tui profile (leaves your default Web/CLI profile untouched)
-pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
+pnpm dlx @deepseek-ai/dsh@0.4.0-rc.2 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
 
 # 2. Launch official dsh with the tui profile
-pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 --profile tui
+pnpm dlx @deepseek-ai/dsh@0.4.0-rc.2 --profile tui
 ```
 
 Follow the first-run guide or type `/key` to configure your model API key. Seeing the pixel whale and **dsh-tianshu-tui** welcome screen confirms setup; quit anytime with `Ctrl+Q` or `/exit`.
@@ -68,10 +68,10 @@ Follow the first-run guide or type `/key` to configure your model API key. Seein
 |---|---|
 | **Node.js** | `>=24.9.0` |
 | **Package Manager** | [`pnpm`](https://pnpm.io/installation) for installing plugins into host profiles (enable via `corepack enable`); **repository development & CI use `npm` with `package-lock.json` as the sole lockfile** |
-| **Official Host** | `@deepseek-ai/dsh@0.4.0-rc.1` (`engines.dsh` accepts the full `>=0.4.0-rc.1 <0.5.0-0` patch line) |
+| **Official Host** | `@deepseek-ai/dsh@0.4.0-rc.2` (`engines.dsh` accepts the full `>=0.4.0-rc.1 <0.5.0-0` patch line) |
 | **This Plugin** | `@huiliyi37/dsh-tianshu-tui@1.0.0-rc.12` |
 
-- Install commands pin the end-to-end validated `@deepseek-ai/dsh@0.4.0-rc.1` build rather than a moving tag so you never boot an untested host/plugin pair; patch bumps within the `0.4.0` line require no matching plugin release.
+- Install commands pin the end-to-end validated `@deepseek-ai/dsh@0.4.0-rc.2` build rather than a moving tag so you never boot an untested host/plugin pair; patch bumps within the `0.4.0` line require no matching plugin release.
 - If a stale global `dsh` binary triggers `ERR_FS_EISDIR`, or npm 11 runs out of heap resolving the host tree, use the `pnpm dlx` commands above. See [Getting Started](docs/getting-started.en.md) for clean-environment recipes and troubleshooting.
 
 </details>
@@ -186,12 +186,12 @@ See [Themes](docs/themes.en.md) for palette details and custom JSON theme author
 npm installs check for updates automatically on startup (disable via `DSH_TUI_SKIP_UPDATE=1`). You can also run `/update` to check manually or `/changelog` to read release notes in-app:
 
 ```sh
-pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
+pnpm dlx @deepseek-ai/dsh@0.4.0-rc.2 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
 ```
 
-Current release: **[`1.0.0-rc.12`](https://github.com/Primordial-Order/dsh-tianshu-tui/releases/tag/v1.0.0-rc.12)** (validated on official host `@deepseek-ai/dsh@0.4.0-rc.1`, Cordis `~4.3.0`). Introduces the refreshed TUI visual design (balanced 44-column ASCII title tier for CJK terminals with explicit `dsh-tianshu-tui` identity and green readiness checks, theme-linked composer rails with embedded `◈ plan` / `⚡ auto` mode pills, clean `● normal` / `◈ plan` / `⚡ auto` footer badges, sleek `━─` context meters, semantic top-bar hierarchy, and `✓` tool cards with `+N −M` inline diff stat badges), building on full `0.4.0` host contract support and `engines.dsh` self-update safety. Full history in [CHANGELOG.md](CHANGELOG.md).
+Current release: **[`1.0.0-rc.12`](https://github.com/Primordial-Order/dsh-tianshu-tui/releases/tag/v1.0.0-rc.12)** (validated on official host `@deepseek-ai/dsh@0.4.0-rc.2`, Cordis `~4.3.0`). Introduces the refreshed TUI visual design (balanced 44-column ASCII title tier for CJK terminals with explicit `dsh-tianshu-tui` identity and green readiness checks, theme-linked composer rails with embedded `◈ plan` / `⚡ auto` mode pills, clean `● normal` / `◈ plan` / `⚡ auto` footer badges, sleek `━─` context meters, semantic top-bar hierarchy, and `✓` tool cards with `+N −M` inline diff stat badges), building on full `0.4.0` host contract support and `engines.dsh` self-update safety. Full history in [CHANGELOG.md](CHANGELOG.md).
 
-> **Upgrading from `1.0.0-rc.10` or earlier**: this release targets the `0.4.0` host line — update your `dsh` launch and install commands from `@deepseek-ai/dsh@0.2.2-rc.5` to `@deepseek-ai/dsh@0.4.0-rc.1` (or rerun the one-click installer above).
+> **Upgrading from `1.0.0-rc.10` or earlier**: this release targets the `0.4.0` host line — update your `dsh` launch and install commands from `@deepseek-ai/dsh@0.2.2-rc.5` to `@deepseek-ai/dsh@0.4.0-rc.2` (or rerun the one-click installer above).
 
 ---
 

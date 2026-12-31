@@ -20,7 +20,7 @@ const BUNDLES = ['lib/index.js', 'lib/invariant.js'] as const
  */
 const HOST_RANGE = '>=0.4.0-rc.1 <0.5.0-0'
 /** 本地开发/随包运行时的精确行；升宿主时跟这里一起改。 */
-const HOST_PIN = '0.4.0-rc.1'
+const HOST_PIN = '0.4.0-rc.2'
 
 function readRepo(rel: string): string {
   return readFileSync(join(ROOT, rel), 'utf8')

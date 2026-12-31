@@ -113,7 +113,7 @@ agent 面行（由 shipped 预设再挂）。插件名 `tui-runner` 固定。
   （issue #63）。
 - **peerDependencies 同步放宽**到同一范围，避免 profile 安装期 pnpm 的 peer 冲突。
   `@deepseek-ai/cordis` 钉 `~4.3.0`（它不在宿主 dsh 兼容判定范围内）。
-- **devDependencies / dependencies 精确钉当前实测宿主**（当前 `0.4.0-rc.1`）：开发与随包
+- **devDependencies / dependencies 精确钉当前实测宿主**（当前 `0.4.0-rc.2`）：开发与随包
   运行时装的就是实测算过的那一版；范围只表达兼容性,不表达实测点。
 - README 里的官方 CLI 版本（npm `next` 通道）是宿主版本,不是本包版本
 - 宿主**跨补丁线**漂移（如 0.3.x）时:先改 `engines.dsh`/peer 范围、升 dev 钉线、跑 typecheck

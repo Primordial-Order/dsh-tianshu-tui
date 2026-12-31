@@ -54,10 +54,10 @@ powershell -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.c
 
 ```sh
 # 1. 将插件装入独立的 tui profile（不影响默认 Web / CLI profile）
-pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
+pnpm dlx @deepseek-ai/dsh@0.4.0-rc.2 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
 
 # 2. 启动官方 dsh 的 TUI 模式
-pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 --profile tui
+pnpm dlx @deepseek-ai/dsh@0.4.0-rc.2 --profile tui
 ```
 
 首次启动可按引导或输入 `/key` 配置模型 API Key。看到像素鲸鱼与 **dsh-tianshu-tui** 欢迎页即装配完成；按 `Ctrl+Q` 或输入 `/exit` 退出。
@@ -69,10 +69,10 @@ pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 --profile tui
 |---|---|
 | **Node.js** | `>=24.9.0` |
 | **包管理器** | 装插件用 [`pnpm`](https://pnpm.io/installation)（宿主 profile 解析依赖，可经 `corepack enable` 启用）；**本仓开发与 CI 用 `npm`，`package-lock.json` 为唯一锁文件** |
-| **官方宿主** | `@deepseek-ai/dsh@0.4.0-rc.1`（`engines.dsh` 兼容整条 `>=0.4.0-rc.1 <0.5.0-0` 补丁线） |
+| **官方宿主** | `@deepseek-ai/dsh@0.4.0-rc.2`（`engines.dsh` 兼容整条 `>=0.4.0-rc.1 <0.5.0-0` 补丁线） |
 | **本插件** | `@huiliyi37/dsh-tianshu-tui@1.0.0-rc.12` |
 
-- 安装命令显式钉死经端到端验证的 `@deepseek-ai/dsh@0.4.0-rc.1`，防止跨线漂移运行未验证组合；同一 `0.4.0` 补丁线内宿主更新无需等待本包重发。
+- 安装命令显式钉死经端到端验证的 `@deepseek-ai/dsh@0.4.0-rc.2`，防止跨线漂移运行未验证组合；同一 `0.4.0` 补丁线内宿主更新无需等待本包重发。
 - 若 PATH 上残留旧版全局 `dsh` 报 `ERR_FS_EISDIR`，或 npm 11 解析大依赖树触发 OOM，请始终使用上方 `pnpm dlx` 命令。更多排障方式见 [快速开始文档](docs/getting-started.md)。
 
 </details>
@@ -187,12 +187,12 @@ pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 --profile tui
 从 npm 安装的插件会在启动时自动检查新版本（设 `DSH_TUI_SKIP_UPDATE=1` 可关闭），也可在 TUI 内执行 `/update` 手动检查、`/changelog` 阅读更新日志：
 
 ```sh
-pnpm dlx @deepseek-ai/dsh@0.4.0-rc.1 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
+pnpm dlx @deepseek-ai/dsh@0.4.0-rc.2 plugin --profile tui add @huiliyi37/dsh-tianshu-tui
 ```
 
-当前版本：**[`1.0.0-rc.12`](https://github.com/Primordial-Order/dsh-tianshu-tui/releases/tag/v1.0.0-rc.12)**（适配官方宿主 `@deepseek-ai/dsh@0.4.0-rc.1`，Cordis `~4.3.0`）。本版带来全链路新版 TUI 视觉设计（中文终端立体标题平衡与 `dsh-tianshu-tui` 明确插件标识、16 套主题联动的顶轨模式胶囊输入座舱、清晰互斥的 `● normal` / `◈ plan` / `⚡ auto` 三态徽标、纤细 `━─` 指标进度条、顶栏语义分色，以及 `✓` 工具卡与内联 Diff `+N −M` 红绿统计徽标），同时承接 `0.4.0` 宿主线全部契约适配与跨线 `engines.dsh` 自更新保护。完整历史见 [CHANGELOG.md](CHANGELOG.md)。
+当前版本：**[`1.0.0-rc.12`](https://github.com/Primordial-Order/dsh-tianshu-tui/releases/tag/v1.0.0-rc.12)**（适配官方宿主 `@deepseek-ai/dsh@0.4.0-rc.2`，Cordis `~4.3.0`）。本版带来全链路新版 TUI 视觉设计（中文终端立体标题平衡与 `dsh-tianshu-tui` 明确插件标识、16 套主题联动的顶轨模式胶囊输入座舱、清晰互斥的 `● normal` / `◈ plan` / `⚡ auto` 三态徽标、纤细 `━─` 指标进度条、顶栏语义分色，以及 `✓` 工具卡与内联 Diff `+N −M` 红绿统计徽标），同时承接 `0.4.0` 宿主线全部契约适配与跨线 `engines.dsh` 自更新保护。完整历史见 [CHANGELOG.md](CHANGELOG.md)。
 
-> **从 `1.0.0-rc.10` 及更早版本升级提示**：本版面向宿主 `0.4.0` 线，升级插件时请同步将启动与安装命令中的宿主版本从 `@deepseek-ai/dsh@0.2.2-rc.5` 更新为 `@deepseek-ai/dsh@0.4.0-rc.1`（或重跑上方一键安装脚本）。
+> **从 `1.0.0-rc.10` 及更早版本升级提示**：本版面向宿主 `0.4.0` 线，升级插件时请同步将启动与安装命令中的宿主版本从 `@deepseek-ai/dsh@0.2.2-rc.5` 更新为 `@deepseek-ai/dsh@0.4.0-rc.2`（或重跑上方一键安装脚本）。
 
 ---
 

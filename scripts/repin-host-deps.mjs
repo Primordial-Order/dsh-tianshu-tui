@@ -17,7 +17,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const target = process.argv[2]
 
 if (!target || !/^\d+\.\d+\.\d+(?:-[\w.]+)?$/.test(target)) {
-  console.error('用法: node scripts/repin-host-deps.mjs <version>   例: 0.4.0-rc.1')
+  console.error('用法: node scripts/repin-host-deps.mjs <version>   例: 0.4.0-rc.2')
   process.exit(2)
 }
 

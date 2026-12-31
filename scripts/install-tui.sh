@@ -36,9 +36,9 @@ if ! command -v pnpm >/dev/null 2>&1; then
 fi
 
 # 3. 官方 CLI（经 pnpm dlx，绕过 npm 11 的 OOM）
-# 宿主版本显式钉到本版实测的 0.4.0-rc.1；显式传齐 4 个 --allow-build 避免 pnpm 12 在 TTY 下弹出交互构建确认阻塞启动。
+# 宿主版本显式钉到本版实测的 0.4.0-rc.2；显式传齐 4 个 --allow-build 避免 pnpm 12 在 TTY 下弹出交互构建确认阻塞启动。
 ALLOW_BUILDS="--allow-build=@deepseek-ai/dsh-subprocess-local --allow-build=koffi --allow-build=node-pty --allow-build=protobufjs"
-DSH="pnpm $ALLOW_BUILDS dlx @deepseek-ai/dsh@0.4.0-rc.1"
+DSH="pnpm $ALLOW_BUILDS dlx @deepseek-ai/dsh@0.4.0-rc.2"
 
 say "安装官方 dsh CLI（pnpm，registry=${REGISTRY}）"
 if ! $DSH --version >/dev/null 2>&1; then
