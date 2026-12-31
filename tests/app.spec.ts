@@ -5,12 +5,14 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import chalk from 'chalk'
 import type { Context } from '@deepseek-ai/cordis'
 import type { WriteStream } from 'node:tty'
 import { SessionId, type SessionEvent } from '@deepseek-ai/dsh-session'
 import { ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import type { Agent, AgentHandle, ModelSelection } from '@deepseek-ai/dsh-agent'
 import { TuiApp, parseSlashCommand } from '../src/ui/app.js'
+import { STAR_TITLE_ART } from '../src/format/welcome-title-frames.js'
 import { LiveEngine } from '../src/engine/live-engine.js'
 import type { SlashHintEntry } from '../src/engine/input-controller.js'
 import { decodeMessages, encodeMessage } from '../src/lsp/rpc.js'
@@ -1475,7 +1477,7 @@ describe('TuiApp glance 数据接线（usage/effort/contextWindow）', () => {
 
     const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
     expect(written).toContain('缓存 80%') // 4000 / (1000+4000) = 0.8
-    expect(written).toContain('上下文 4%') // 5000 / 128000 ≈ 3.9%
+    expect(written).toMatch(/上下文 +4%/) // 5000 / 128000 ≈ 3.9%
     expect(written).toContain('◧ 5k/128k')
     await app.dispose()
   })
@@ -1567,7 +1569,7 @@ describe('TuiApp Phase 9a @mention 摘要展开装配', () => {
     expect(text).toContain('mention-parser — @路径展开解析器')
     // 用户消息渲染也含展开内容
     const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
-    expect(written).toContain('mention-parser — @路径展开解析器')
+    expect(stripSgr(written)).toContain('mention-parser — @路径展开解析器')
     await app.dispose()
   })
 
@@ -1589,7 +1591,12 @@ describe('TuiApp Phase 9a @mention 摘要展开装配', () => {
   })
 })
 
-describe('TuiApp Phase 9b 欢迎页会话恢复入口', () => {
+/** 经典欢迎页保留带相对时间的 Tips、配置引导和环境检查行。 */
+function selectBlueWelcome(app: TuiApp): void {
+  ;(app as unknown as { prefs: { welcomeStyle?: string } }).prefs.welcomeStyle = 'blue'
+}
+
+describe('TuiApp Phase 9b 欢迎页会话恢复入口（blue）', () => {
   it('存在其他可恢复会话 → 摘要并入恢复会话菜单项', async () => {
     const ctx = makeCtx()
     const agent = makeAgent('restore-1')
@@ -1614,6 +1621,7 @@ describe('TuiApp Phase 9b 欢迎页会话恢复入口', () => {
     const stdout = makeStdout()
 
     const app = new TuiApp({ ctx, stdout, stdin: makeStdin() })
+    selectBlueWelcome(app)
     await app.attach()
 
     const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
@@ -1636,6 +1644,7 @@ describe('TuiApp Phase 9b 欢迎页会话恢复入口', () => {
     const stdout = makeStdout()
 
     const app = new TuiApp({ ctx, stdout, stdin: makeStdin() })
+    selectBlueWelcome(app)
     await app.attach()
 
     const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
@@ -1659,10 +1668,8 @@ describe('TuiApp 输入行 IME 硬件光标锚定（caretCol 接线）', () => {
     await app.attach()
 
     const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
-    // 空输入行 caret.col = `❯ ` 前缀宽 2，再加 CHROME_GUTTER=2 → 4
-    // → 驻停列 = col+1 = 5（CHA `\x1B[5G`）。未接线时 caretCol 恒缺，LiveEngine
-    // 不驻停，stdout 里不会出现任何 CHA 序列。
-    expect(written).toContain('\x1B[5G')
+    // 三格外边距 + 一格输入内边距 + 两格前缀，CHA 使用 1-based 列。
+    expect(written).toContain('\x1B[7G')
     await app.dispose()
   })
 })
@@ -1692,12 +1699,11 @@ describe('TuiApp Phase 8 审批 answerer', () => {
       () => Promise.resolve('unavailable'),
     )
 
-    // 挂起提示上屏
-    const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
-    expect(written).toContain('允许执行 bash')
-    expect(written).toContain('[y] 允许')
-    expect(written).toContain('[a] 全放行')
-    expect(written).toContain('╭─ 审批 · bash')
+    // 省略装饰色，但核对工具、原因、授权范围和拒绝/取消提示。
+    const written = stripSgr(stdout.write.mock.calls.map(c => `${c[0]}`).join(''))
+    expect(written).toMatch(/等待审批\s+允许执行 bash？（sandbox）/)
+    expect(written).toMatch(/y\s+允许一次\s+n\s+拒绝\s+f\s+拒绝并说明\s+Esc\s+取消/)
+    expect(written).toMatch(/a\s+本会话放行/)
 
     // y 放行
     stdin.emit('data', 'y')
@@ -1755,7 +1761,7 @@ describe('TuiApp Phase 8 审批 answerer', () => {
     const first = handler(reqOf('bash'), () => Promise.resolve('unavailable'))
     // 键位提示更新（任务4a：t 键上卡）。
     const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
-    expect(written).toContain('[t] 记住此工具')
+    expect(stripSgr(written)).toMatch(/t\s+记住此工具/)
 
     stdin.emit('data', 't')
     await expect(first).resolves.toBe('allowed-once')
@@ -1816,10 +1822,11 @@ describe('TuiApp Phase 8 审批 answerer', () => {
     )
 
     const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
-    // diff 块在审批卡内；行前缀与结算卡共享 renderFileDiff（`+ ` 带空格）
-    expect(written).toContain('- const x = 1')
-    expect(written).toContain('+ const x = 2')
-    expect(written).toContain('允许执行 str_replace_editor')
+    const preview = stripSgr(written).split('等待审批').at(-1)!
+    expect(preview).toMatch(/允许修改这个文件吗？\s+str_replace_editor/)
+    expect(preview).toMatch(/\/repo\/a\.ts\s+\+1\s+−1/)
+    expect(preview).toMatch(/-\s+const x = 1\s+\+\s+const x = 2/)
+    expect(preview).not.toContain('diff 不可见')
     await app.dispose()
   })
 
@@ -1862,9 +1869,11 @@ describe('TuiApp Phase 8 审批 answerer', () => {
       () => Promise.resolve('unavailable'),
     )
     const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
-    expect(written).toContain('允许执行 str_replace_editor')
-    expect(written).toContain('[y] 允许')
-    expect(written).not.toContain('- const x = 1')
+    const preview = stripSgr(written).split('等待审批').at(-1)!
+    expect(preview).toMatch(/允许修改这个文件吗？\s+str_replace_editor/)
+    expect(preview).toMatch(/\/repo\/a\.ts\s+\+1\s+−1\s+预览已折叠/)
+    expect(preview).toMatch(/y\s+允许一次\s+n\s+拒绝.*Esc\s+取消/)
+    expect(preview).not.toContain('const x =')
     await app.dispose()
   })
 
@@ -2462,7 +2471,7 @@ describe('TuiApp Phase 6.1 slash 命令系统', () => {
     // /clear 光标回顶（\x1b[H）之后的 live 区全量重绘不应再包含命令面板
     const tail = written.slice(written.lastIndexOf('\x1b[H'))
     expect(tail).not.toContain('⚙ 配置')
-    expect(tail).not.toContain('已配置')
+    expect(stripSgr(tail).replaceAll('API 已配置', '')).not.toContain('已配置')
     expect(tail).not.toContain('code-review')
     await app.dispose()
   })
@@ -3770,7 +3779,7 @@ describe('TuiApp T2.1/T2.2 多 agent 面板接线（委派树 + workflow 运行�
 })
 
 describe('TuiApp T6 启动 context bar（C4 概念稿 A 顶部栏）', () => {
-  it('attach 后 scrollback 含 cwd + 模型（+ 分支，可检测时）', async () => {
+  it('blue 启动顶栏包含完整 cwd 和 provider/model', async () => {
     const ctx = makeCtx()
     const agent = makeAgent('start-1')
     const handle = makeHandle(agent)
@@ -3778,7 +3787,9 @@ describe('TuiApp T6 启动 context bar（C4 概念稿 A 顶部栏）', () => {
     ctx.sessions.get.mockReturnValue(agent.session)
     const stdin = makeStdin()
     const stdout = makeStdout()
+    stdout.columns = process.cwd().length + 100
     const app = new TuiApp({ ctx, stdout, stdin })
+    selectBlueWelcome(app)
     await app.attach()
     const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
     expect(written).toContain(process.cwd())
@@ -3810,6 +3821,8 @@ describe('TuiApp API key 就绪（credentials 分层，非仅 env）', () => {
     const ctx = makeCtx()
     const agent = makeAgent('key-1')
     ctx.agents.create.mockResolvedValue(makeHandle(agent))
+    // 与已挂载的宿主一致，避免缺失 agent 时的「已停止」额外占用首屏一行。
+    ctx.agents.get.mockReturnValue(agent)
     ctx.sessions.get.mockReturnValue(agent.session)
     const describe = vi.fn(async () => {
       if (opts.credentialsError === true) throw new Error('bad facet')
@@ -3836,18 +3849,24 @@ describe('TuiApp API key 就绪（credentials 分层，非仅 env）', () => {
     return written.replace(/\x1B\[[0-9;?]*[ -/]*[@-~]/g, '')
   }
 
-  function scrollbackOutput(app: TuiApp): string {
-    return (app as unknown as { commit: { getContent(): string } }).commit.getContent()
+  function welcomeOutput(stdout: ReturnType<typeof makeStdout>): string {
+    return plainOutput(stdout.write.mock.calls.map(c => `${c[0]}`).join(''))
   }
 
-  function welcomeActions(app: TuiApp): string {
-    const plain = plainOutput(scrollbackOutput(app))
+  function blueTranscript(app: TuiApp): string {
+    // 经典版的 Tips 分行提交，读取转录区可排除穿插刷新的输入轨提示。
+    return plainOutput((app as unknown as { commit: { getContent(): string } }).commit.getContent())
+  }
+
+  function blueActions(app: TuiApp): string {
+    const plain = blueTranscript(app)
     const start = plain.indexOf('Tips')
     return start < 0 ? '' : plain.slice(start)
   }
 
-  it('credentials 报 file 已配置、env 未设 → 欢迎页 API Key ✓、footer API ✓', async () => {
+  it('blue 读取已配置的 file 凭据，欢迎页 API Key ✓、footer API ✓', async () => {
     const { app, stdout, describe } = boot({ credentials: { configured: true, source: 'file' } })
+    selectBlueWelcome(app)
     await app.attach()
     const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
     expect(stripSgr(written)).toContain('API Key ✓')
@@ -3857,10 +3876,11 @@ describe('TuiApp API key 就绪（credentials 分层，非仅 env）', () => {
     await app.dispose()
   })
 
-  it('credentials 未配置且 env 未设 → /key 第一、首次 /help 第二，合计最多四项', async () => {
+  it('blue 未配置凭据且 env 未设 → /key 第一、首次 /help 第二，合计最多四项', async () => {
     const { app } = boot({ credentials: { configured: false } })
+    selectBlueWelcome(app)
     await app.attach()
-    const welcome = welcomeActions(app)
+    const welcome = blueActions(app)
     expect(welcome).toContain('API Key ✗')
     expect(welcome).toContain('DEEPSEEK_API_KEY')
     expect(welcome.indexOf('/key')).toBeLessThan(welcome.indexOf('/help'))
@@ -3873,8 +3893,9 @@ describe('TuiApp API key 就绪（credentials 分层，非仅 env）', () => {
     await app.dispose()
   })
 
-  it('credentials 已配置 → 欢迎页 Tips 不含 /key 引导', async () => {
+  it('blue 已配置凭据 → 欢迎页 Tips 不含 /key 引导', async () => {
     const { app, stdout } = boot({ credentials: { configured: true, source: 'file' } })
+    selectBlueWelcome(app)
     await app.attach()
     const written = stripSgr(stdout.write.mock.calls.map(c => `${c[0]}`).join(''))
     expect(written).toContain('API Key ✓')
@@ -3882,22 +3903,24 @@ describe('TuiApp API key 就绪（credentials 分层，非仅 env）', () => {
     await app.dispose()
   })
 
-  it('首次运行：/help 在默认行动项之前（onboarding 一次性）', async () => {
+  it('blue 首次运行：/help 在默认行动项之前（onboarding 一次性）', async () => {
     // VITEST 下 prefs 禁用 → onboarded 恒未标记 → 欢迎页恒展示 onboarding tip
     const { app } = boot({ credentials: { configured: true, source: 'file' } })
+    selectBlueWelcome(app)
     await app.attach()
-    const welcome = welcomeActions(app)
+    const welcome = blueActions(app)
     expect(welcome).toContain('/help')
     expect(welcome).toContain('命令帮助面板')
     expect(welcome.indexOf('/help')).toBeLessThan(welcome.indexOf('ctrl+n'))
     await app.dispose()
   })
 
-  it('非首次且已有 key：默认四项为 ctrl+n / ctrl+s / ctrl+p / slash，无旧快捷键', async () => {
+  it('blue 非首次且已有 key：默认四项为 ctrl+n / ctrl+s / ctrl+p / slash，无旧快捷键', async () => {
     const { app } = boot({ credentials: { configured: true, source: 'file' } })
+    selectBlueWelcome(app)
     ;(app as unknown as { prefs: { onboarded: boolean } }).prefs.onboarded = true
     await app.attach()
-    const welcome = welcomeActions(app)
+    const welcome = blueActions(app)
     expect(welcome.indexOf('ctrl+n')).toBeLessThan(welcome.indexOf('ctrl+s'))
     expect(welcome.indexOf('ctrl+s')).toBeLessThan(welcome.indexOf('ctrl+p'))
     expect(welcome.indexOf('ctrl+p')).toBeLessThan(welcome.indexOf('slash 命令'))
@@ -3906,37 +3929,79 @@ describe('TuiApp API key 就绪（credentials 分层，非仅 env）', () => {
     await app.dispose()
   })
 
-  it('blue 窄屏 → 紧凑单列品牌 → Tips → 环境，完整保留缺 key 指引', async () => {
+  it.each([[116, 30], [80, 24]])('默认 star %i×%i 首屏显示品牌、鲸鱼、快捷键和配置状态', async (cols, rows) => {
+    const ansi = await import('../src/engine/ansi.js')
+    const suppressed = ansi.isColorSuppressed()
+    const level = chalk.level
+    const { app, stdout } = boot({ credentials: { configured: true } })
+    try {
+      vi.stubEnv('RIVET_AMBIGUOUS_WIDTH', 'narrow')
+      ansi.setColorSuppressed(false)
+      chalk.level = 3
+      stdout.columns = cols
+      stdout.rows = rows
+      await app.attach()
+      const plain = welcomeOutput(stdout)
+      expect(plain).toContain('dsh-tianshu-tui')
+      expect(plain).toMatch(/天枢 +\/ +DeepSeek Harness/)
+      expect(plain).toMatch(/[▀▄█]{2,}/)
+      const art = cols === 116 ? STAR_TITLE_ART.standard : STAR_TITLE_ART.mini
+      for (const line of art.title) expect(plain).toContain(line)
+      for (const key of ['Ctrl+N', 'Ctrl+S', 'Ctrl+P', 'Ctrl+.']) expect(plain).toContain(key)
+      expect(plain).toContain('API 已配置')
+      expect(plain).not.toContain('/key 配置')
+    } finally {
+      chalk.level = level
+      ansi.setColorSuppressed(suppressed)
+      vi.unstubAllEnvs()
+      await app.dispose()
+    }
+  })
+
+  it('默认 star 窄屏使用文字标题，保留配置入口和快捷键', async () => {
     const { app, stdout } = boot({ credentials: { configured: false } })
     stdout.columns = 60
     await app.attach()
-    const plain = plainOutput(scrollbackOutput(app))
-    const welcome = welcomeActions(app)
+    const plain = welcomeOutput(stdout)
+    expect(plain).toContain('TIANSHU  天枢 / DeepSeek Harness')
+    expect(plain).toContain('/key 配置 DEEPSEEK_API_KEY')
+    expect(plain).toContain('Ctrl+N')
+    expect(plain).not.toContain('API 已配置')
+    await app.dispose()
+  })
+
+  it('blue 窄屏 → 紧凑单列品牌 → Tips → 环境，完整保留缺 key 指引', async () => {
+    const { app, stdout } = boot({ credentials: { configured: false } })
+    selectBlueWelcome(app)
+    stdout.columns = 60
+    await app.attach()
+    const plain = welcomeOutput(stdout)
+    const welcome = blueActions(app)
     expect(plain).toContain('dsh-tianshu-tui')
     expect(plain.indexOf('dsh-tianshu-tui')).toBeLessThan(plain.indexOf('Tips'))
     expect(welcome).toContain('API Key ✗')
     expect(welcome).toContain('DEEPSEEK_API_KEY')
     expect(welcome).toContain('/key')
-    expect(plain).not.toMatch(/[▀▄█]/)
+    expect(blueTranscript(app)).not.toMatch(/[▀▄█]/)
     await app.dispose()
   })
 
-  it('无 credentials 服务、env 已设 → 欢迎页 API Key ✓（env 兜底）', async () => {
+  it('star 无 credentials 服务、env 已设 → 底栏显示 API 已配置', async () => {
     const { app, stdout, describe } = boot({ envKey: 'sk-test' })
     await app.attach()
     const written = stripSgr(stdout.write.mock.calls.map(c => `${c[0]}`).join(''))
-    expect(written).toContain('API Key ✓')
-    expect(written).not.toContain('API Key ✗')
+    expect(written).toContain('API 已配置')
+    expect(written).not.toContain('/key 配置')
     expect(describe).not.toHaveBeenCalled()
     await app.dispose()
   })
 
-  it('credentials.describe 抛错、env 已设 → 回退 env，欢迎页 API Key ✓', async () => {
+  it('star 凭据服务抛错、env 已设 → 回退 env，底栏显示 API 已配置', async () => {
     const { app, stdout, describe } = boot({ credentialsError: true, envKey: 'sk-test' })
     await app.attach()
     const written = stripSgr(stdout.write.mock.calls.map(c => `${c[0]}`).join(''))
-    expect(written).toContain('API Key ✓')
-    expect(written).not.toContain('API Key ✗')
+    expect(written).toContain('API 已配置')
+    expect(written).not.toContain('/key 配置')
     expect(describe).toHaveBeenCalledWith('DEEPSEEK_API_KEY')
     await app.dispose()
   })
@@ -4066,6 +4131,8 @@ describe('TuiApp 会话交互 UX 对齐（显示层 = 实际能力）', () => {
     ctx.sessions.get.mockReturnValue(agent.session)
     ctx.agents.get.mockReturnValue(agent)
     const stdout = makeStdout()
+    // 留够完整路径、版本和分支的宽度，避免顶栏按设计收起父目录。
+    stdout.columns = ws.length + 120
     const app = new TuiApp({ ctx, stdout, stdin: makeStdin() })
     await app.attach()
     const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
@@ -5500,8 +5567,27 @@ describe('TuiApp 会话事件流防御分支', () => {
 })
 
 describe('TuiApp 结算卡与推理通道', () => {
-  it('tool/result → 结算卡实时 commit 进 scrollback（流式文本在前）', async () => {
-    const { app, stdout, owner, fire } = await bootEventApp()
+  /** newSession 保留独立流式渲染契约，attach 才装配默认紫鲸视口。 */
+  async function bootToolApp(attached: boolean) {
+    if (!attached) return bootEventApp()
+    const ctx = makeCtx()
+    let agent!: ReturnType<typeof makeAgent>
+    ctx.agents.create.mockImplementation(({ sessionId }: { sessionId: string }) => {
+      agent = makeAgent(sessionId)
+      ctx.agents.get.mockReturnValue(agent)
+      ctx.sessions.get.mockReturnValue(agent.session)
+      return makeHandle(agent)
+    })
+    const stdout = makeStdout()
+    const app = new TuiApp({ ctx, stdout, stdin: makeStdin() })
+    await app.attach()
+    const emit = sessionEventBus(ctx)
+    const fire = (_name: 'session/event', owner: { id: SessionId }, event: Record<string, unknown>) => emit(owner.id, event)
+    return { app, ctx, stdout, agent, fire, owner: { id: app.sessionId! } }
+  }
+
+  it.each([false, true])('tool/result → 结算卡实时 commit 进 scrollback（流式文本在前，attach=%s）', async (attached) => {
+    const { app, stdout, owner, fire } = await bootToolApp(attached)
     fire('session/event', owner, {
       type: 'assistant/attempt',
       seq: 0,
@@ -5531,16 +5617,19 @@ describe('TuiApp 结算卡与推理通道', () => {
     // flushStream 串行链（blockWriter.flush → commit）+ WriteBatcher 16ms 帧。
     await new Promise(resolve => setTimeout(resolve, 300))
     const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
-    expect(written).toContain('Run(ls)')
-    expect(written).toContain('file.txt')
+    const plain = stripSgr(written)
+    const command = attached ? plain.search(/[✓+]\s+运行\s+ls\b/) : plain.indexOf('Run(ls)')
+    expect(command).toBeGreaterThanOrEqual(0)
+    expect(plain.indexOf('file.txt')).toBeGreaterThan(command)
+    expect(plain.indexOf('README.md')).toBeGreaterThan(plain.indexOf('file.txt'))
     // 事件序：流式文本先于结算卡出现。
-    expect(written.indexOf('先看目录')).toBeGreaterThanOrEqual(0)
-    expect(written.indexOf('先看目录')).toBeLessThan(written.indexOf('Run(ls)'))
+    expect(plain.indexOf('先看目录')).toBeGreaterThanOrEqual(0)
+    expect(plain.indexOf('先看目录')).toBeLessThan(command)
     await app.dispose()
   })
 
-  it('presenter live/replay 均传当前 Agent scope → 结构化 diff 卡', async () => {
-    const { app, ctx, agent, stdout, owner, fire } = await bootEventApp()
+  it.each([false, true])('presenter live/replay 均传当前 Agent scope → 结构化 diff 卡（attach=%s）', async (attached) => {
+    const { app, ctx, agent, stdout, owner, fire } = await bootToolApp(attached)
     const get = vi.fn((toolName: string, _scope: Agent) => (toolName === 'edit_file' ? {
       presentResult: () => ({
         card: 'diff',
@@ -5571,13 +5660,25 @@ describe('TuiApp 结算卡与推理通道', () => {
     })
     await new Promise(resolve => setTimeout(resolve, 300))
     const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
-    expect(written).toContain('Update(a.ts)')
-    expect(written).toContain('+ x = 2')
-    expect(written).toContain('- x = 1')
+    const assertDiff = (output: string) => {
+      const text = stripSgr(output)
+      // 紫鲸视口的单文件结算卡显示精确统计，独立渲染仍保留 presenter 标题和 diff 正文。
+      if (attached) expect(text).toMatch(/[✓+]\s+修改\s+a\.ts\s+\+1\s+−1/)
+      else {
+        expect(text).toContain('Update(a.ts)')
+        expect(text).toContain('+ x = 2')
+        expect(text).toContain('- x = 1')
+      }
+      expect(text).not.toContain('模型面 diff 文本')
+    }
+    assertDiff(written)
     expect(get).toHaveBeenCalledWith('edit_file', agent)
 
     const liveCalls = get.mock.calls.length
+    const beforeReplay = stdout.write.mock.calls.length
     ;(app as unknown as { rerenderHistory(): void }).rerenderHistory()
+    const replay = stdout.write.mock.calls.slice(beforeReplay).map(c => `${c[0]}`).join('')
+    assertDiff(replay)
     expect(get.mock.calls.length).toBeGreaterThan(liveCalls)
     for (const call of get.mock.calls) expect(call).toEqual(['edit_file', agent])
     await app.dispose()
@@ -6553,7 +6654,11 @@ describe('TuiApp /config 服务组合分支', () => {
     const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
     expect(written).not.toContain('⚙ 配置')
     expect(written).not.toContain('⟲ rewind')
-    expect(written).toContain('hello')
+    // 关闭面板只更新变化行，原位的草稿无需重写。继续键入可同时验证可见性和光标。
+    stdin.emit('data', '!')
+    await vi.waitFor(() => {
+      expect(stripSgr(stdout.write.mock.calls.map(c => `${c[0]}`).join(''))).toContain('❯ hello!')
+    })
     await app.dispose()
   })
 
@@ -6775,8 +6880,20 @@ describe('TuiApp 监听器生命周期（?? 短路 + 泄漏回归）', () => {
   })
 
   it('进行中工具超过 LIVE_TOOL_CARD_MAX：只展开最新一张，溢出一行', async () => {
-    const { app, stdout, owner, fire } = await bootEventApp()
+    const ctx = makeCtx()
+    ctx.agents.create.mockImplementation(({ sessionId }: { sessionId: string }) => {
+      const agent = makeAgent(sessionId)
+      ctx.sessions.get.mockReturnValue(agent.session)
+      return makeHandle(agent)
+    })
+    const stdin = makeStdin()
+    const stdout = makeStdout()
     stdout.rows = 40
+    const app = new TuiApp({ ctx, stdout, stdin })
+    await app.attach()
+    const emit = sessionEventBus(ctx)
+    const sessionId = app.sessionId!
+    const baseline = stdout.write.mock.calls.length
     const tools = [
       { callId: 't1', name: 'bash' },
       { callId: 't2', name: 'grep' },
@@ -6784,22 +6901,24 @@ describe('TuiApp 监听器生命周期（?? 短路 + 泄漏回归）', () => {
       { callId: 't4', name: 'web_fetch' },
     ]
     for (const [i, tool] of tools.entries()) {
-      fire('session/event', owner, {
+      emit(sessionId, {
         type: 'tool/call',
         seq: i,
-        time: i + 1,
-        data: { callId: tool.callId, name: tool.name, arguments: '{}', turn: 1, step: i },
+        time: Date.now(),
+        data: { callId: tool.callId, name: tool.name, arguments: JSON.stringify({ id: tool.callId }), turn: 1, step: i },
       })
     }
-    app.handleSubmit('刷新渲染')
-    await new Promise(resolve => setTimeout(resolve, 30))
-    const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
-    expect(written).toContain('…(+1) 个工具进行中')
-    expect(written).toContain('Search')
-    expect(written).toContain('Read')
-    expect(written).toContain('Fetch')
-    const plain = written.replace(/\x1B\[[0-9;?]*[ -/]*[@-~]/g, '')
-    expect((plain.match(/⎿  …/g) ?? []).length).toBe(1)
+    const since = (index: number) => stripSgr(stdout.write.mock.calls.slice(index).map(c => `${c[0]}`).join(''))
+    await vi.waitFor(() => expect(since(baseline)).toContain('…(+1) 个工具进行中'))
+    const initial = since(baseline)
+    expect(initial).toMatch(/Search[\s\S]*Read[\s\S]*Fetch/)
+    expect(initial).not.toContain('Run')
+    expect(initial).not.toContain('"id":"t')
+    // 无输出时不显示虚构尾行，直接检验 Enter 只展开最后一张的真实参数。
+    const beforeExpand = stdout.write.mock.calls.length
+    stdin.emit('data', '\r')
+    await vi.waitFor(() => expect(since(beforeExpand)).toContain('"id":"t4"'))
+    expect(since(beforeExpand)).not.toMatch(/"id":"t[123]"/)
     await app.dispose()
   })
 
@@ -7152,6 +7271,7 @@ describe('TuiApp rewind overlay 退出与用户检查点过滤（回流 tianshu 
         usage: { inputTokens: 1, outputTokens: 1 },
       },
     })
+    stdout.write.mockClear() // 首屏顶栏的星标不属于 rewind 的助手行。
     expect(app.rewindSession()).toBe(true)
     const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
     expect(written).toContain('⟲ rewind 回退')
@@ -7264,6 +7384,8 @@ describe('C4 概念稿 菜单快捷键与三行底部区（提交后审查补测
     const stdin = makeStdin()
     const stdout = makeStdout()
     const app = new TuiApp({ ctx, stdout, stdin, ...over })
+    // C4 圆角轨、轮播 tip 与紧凑留白是 blue 的布局契约。
+    ;(app as unknown as { prefs: { welcomeStyle: string } }).prefs.welcomeStyle = 'blue'
     return { ctx, agent, handle, stdin, stdout, app }
   }
 
@@ -7612,14 +7734,14 @@ describe('slash 命令菜单接线（grok slash_dropdown 移植）', () => {
 
   it('菜单过滤/关闭时输入轨行位钉住（slash 行计入高水位垫高）', async () => {
     const { stdin, app } = boot()
-    // 捕获每帧传给 LiveEngine.render 的行数组，量输入轨（╭ 顶框）在帧内的行下标。
+    // 从光标行定位输入轨，避免与顶栏或菜单分隔线混淆。
     // 渲染走 WriteBatcher 合并，帧时机不可预定——按帧内容轮询到目标状态再量，
     // 不用固定 sleep（并行跑时 setImmediate 可能先于菜单帧）。
     const spy = vi.spyOn(LiveEngine.prototype, 'render')
     try {
       await app.attach()
-      const railRow = (lines: readonly { text: string }[]): number => {
-        const idx = lines.findIndex(line => line.text.includes('╭'))
+      const railRow = (lines: readonly { text: string; caretCol?: number }[]): number => {
+        const idx = lines.findIndex(line => line.caretCol !== undefined) - 1
         if (idx < 0) throw new Error('帧中无输入轨顶框')
         return idx
       }
@@ -8289,7 +8411,7 @@ describe('TuiApp 剪贴板图片与复制（opencode 接线移植）', () => {
 })
 
 describe('TuiApp 首帧渲染等待 settings/credentials 服务（A1/A2）', () => {
-  it('服务已注册但未激活时，attach 等待激活后再创建会话/渲染（API Key ✓ + settings 模型生效）', async () => {
+  it('服务已注册但未激活时，attach 等待激活后再创建会话/渲染（API 已配置 + settings 模型生效）', async () => {
     const ctx = makeCtx()
     const agent = makeAgent('svc-1')
     const handle = makeHandle(agent)
@@ -8321,8 +8443,8 @@ describe('TuiApp 首帧渲染等待 settings/credentials 服务（A1/A2）', () 
 
     const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
     // 等待生效 → refreshApiKeyReady 经 credentials.describe 读到 configured → 欢迎页 ✓
-    expect(stripSgr(written)).toContain('API Key ✓')
-    expect(stripSgr(written)).not.toContain('API Key ✗')
+    expect(stripSgr(written)).toContain('API 已配置')
+    expect(stripSgr(written)).not.toContain('/key 配置')
     // A2：会话创建时快照的是 settings 的模型（deepseek），而非 config 默认
     // （deepseek-v4-flash）——等待发生在 newSession 之前。
     const createArg = ctx.agents.create.mock.calls[0]?.[0] as { agentOptions?: { provider: string; model: string } } | undefined
@@ -8330,7 +8452,7 @@ describe('TuiApp 首帧渲染等待 settings/credentials 服务（A1/A2）', () 
     await app.dispose()
   })
 
-  it('服务未注册（mock 缺省）时 attach 不被等待阻塞，走 env 回退（API Key ✗）', async () => {
+  it('服务未注册（mock 缺省）时 attach 不被等待阻塞，env 未配置则显示 /key 引导', async () => {
     // 显式清掉 DEEPSEEK_API_KEY：该用例断言 env 回退路径，宿主环境可能已设
     // 该变量（setx 持久化等），避免测试环境相关的不稳定。
     const prevKey = process.env.DEEPSEEK_API_KEY
@@ -8350,7 +8472,8 @@ describe('TuiApp 首帧渲染等待 settings/credentials 服务（A1/A2）', () 
 
       const written = stdout.write.mock.calls.map(c => `${c[0]}`).join('')
       // 无 credentials 服务 → process.env 回退（已清空）→ ✗
-      expect(written).toContain('API Key ✗')
+      expect(stripSgr(written)).toContain('/key 配置 DEEPSEEK_API_KEY')
+      expect(stripSgr(written)).not.toContain('API 已配置')
       await app.dispose()
     } finally {
       if (prevKey !== undefined) process.env.DEEPSEEK_API_KEY = prevKey
@@ -8672,11 +8795,11 @@ describe('LSP 诊断桥（黑盒：假 server 注入）', () => {
     })
     // 第一步：工具卡标题出现（事件已处理；transcript fold 渲染）
     await vi.waitFor(() => {
-      expect(written(stdout)).toContain('Write(')
+      expect(stripSgr(written(stdout))).toMatch(/写入\s+\/work\/src\/a\.ts/)
     }, { timeout: 3_000, interval: 50 })
     // 第二步：诊断拉取完成，徽标上卡（异步，慢于事件渲染）
     await vi.waitFor(() => {
-      expect(written(stdout)).toContain('⚠ 1错')
+      expect(stripSgr(written(stdout))).toMatch(/写入\s+\/work\/src\/a\.ts\s+⚠ 1错/)
     }, { timeout: 5_000, interval: 50 })
     await app.dispose()
   })

@@ -7,7 +7,7 @@
  *
  * 守卫方式：把全部 stdout 写入按序拼接后做 CSI 2026 嵌套深度扫描——
  * - 落底文本与思考块折叠头行必须出现在同步窗内（旧实现直写窗外，深度恒 0）；
- * - 同一窗收口前输入轨（╭）必须已重绘——擦除中间态没有任何可见窗口；
+ * - 同一窗收口前输入轨（❯）必须已重绘——擦除中间态没有任何可见窗口；
  * - 扫描终点深度归零——窗口必须收口，否则支持 2026 的终端会永久停帧。
  */
 import { EventEmitter } from 'node:events'
@@ -148,7 +148,7 @@ describe('mid-stream 提交原子编舞（输入框闪烁守卫）', () => {
     const posMark = written.indexOf('落底标记甲')
     expect(posMark).toBeGreaterThan(-1) // 已 commit 进 scrollback
     expect(syncWindowDepthAt(written, posMark)).toBeGreaterThanOrEqual(1) // 且在同步窗内
-    const posRail = written.indexOf('╭', posMark)
+    const posRail = written.indexOf('❯', posMark)
     expect(posRail).toBeGreaterThan(-1) // 窗内随后重绘了输入轨
     expect(syncWindowDepthAt(written, posRail)).toBeGreaterThanOrEqual(1)
     await app.dispose()
@@ -175,7 +175,7 @@ describe('mid-stream 提交原子编舞（输入框闪烁守卫）', () => {
     const posHead = written.lastIndexOf('思考')
     expect(posHead).toBeGreaterThan(-1)
     expect(syncWindowDepthAt(written, posHead)).toBeGreaterThanOrEqual(1)
-    const posRail = written.indexOf('╭', posHead)
+    const posRail = written.indexOf('❯', posHead)
     expect(posRail).toBeGreaterThan(-1)
     expect(syncWindowDepthAt(written, posRail)).toBeGreaterThanOrEqual(1)
     await app.dispose()

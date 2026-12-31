@@ -93,13 +93,15 @@ function lastFrame(spy: { mock: { calls: unknown[][] } }): Frame {
 }
 
 /** 装配带审批 answerer 的 app，返回发当前会话审批请求的驱动函数。 */
-async function bootApprovalApp() {
+async function bootApprovalApp(star = false) {
   const ctx = makeCtx()
   const agent = makeAgent('absorb-a')
   ctx.agents.create.mockResolvedValue({ agent, dispose: vi.fn() } as unknown as AgentHandle)
   ctx.sessions.get.mockReturnValue(agent.session)
   const stdin = makeStdin()
   const app = new TuiApp({ ctx, stdout: makeStdout(), stdin })
+  // 旧版在审批时保留圆角轨，紫鲸版切换到审批操作区，另测其复位。
+  if (!star) (app as unknown as { prefs: { welcomeStyle: string } }).prefs.welcomeStyle = 'blue'
   await app.attach()
   const handler = ctx.on.mock.calls.find(call => call[0] === 'approval/request')?.[1] as
     | ((req: unknown, next: () => Promise<string>) => Promise<string>)
@@ -123,6 +125,7 @@ async function bootQuestionApp() {
   ctx.sessions.get.mockReturnValue(agent.session)
   const stdin = makeStdin()
   const app = new TuiApp({ ctx, stdout: makeStdout(), stdin })
+  ;(app as unknown as { prefs: { welcomeStyle: string } }).prefs.welcomeStyle = 'blue'
   await app.attach()
   const onCalls = (ctx.on as unknown as ReturnType<typeof vi.fn>).mock.calls as Array<[string, unknown]>
   const reg = onCalls.find(([name]) => name === 'user-questions/request')
@@ -139,6 +142,27 @@ afterEach(() => {
 })
 
 describe('定高视口 chrome 开合吸收（审批卡）', () => {
+  it('紫鲸版审批操作区接替输入轨，拒绝后草稿和输入行位置恢复', async () => {
+    const spy = vi.spyOn(LiveEngine.prototype, 'render')
+    const { app, stdin, request } = await bootApprovalApp(true)
+    try {
+      stdin.emit('data', 'draft')
+      const draftIndex = () => lastFrame(spy).findIndex(s => s.includes('draft'))
+      await waitFor(() => draftIndex() >= 0)
+      const row = draftIndex()
+      const result = request()
+      await waitFor(() => lastFrame(spy).some(s => s.includes('等待审批')))
+      expect(draftIndex()).toBe(-1)
+      expect(lastFrame(spy).join('')).not.toContain('Enter 发送')
+      stdin.emit('data', 'n')
+      await expect(result).resolves.toBe('rejected')
+      await waitFor(() => draftIndex() === row)
+      expect(lastFrame(spy).join('')).not.toContain('等待审批')
+    } finally {
+      await app.dispose()
+    }
+  })
+
   it('短内容期：首次开落定一次，关→由垫高吸收不动', async () => {
     const spy = vi.spyOn(LiveEngine.prototype, 'render')
     const { app, stdin, request } = await bootApprovalApp()

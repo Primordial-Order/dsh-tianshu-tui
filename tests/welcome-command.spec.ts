@@ -73,13 +73,23 @@ describe('/welcome 命令（blue/star/retro 切换）', () => {
     try { rmSync(prefsPath) } catch { /* ignore */ }
   })
 
-  it('无参：显示当前风格（缺省 blue）与可选值', async () => {
+  it('无偏好时查询和帮助都标明默认 star，保留全部可选值', async () => {
     const app = makeApp({ prefsPath })
     const out = runWelcome(app).join('')
-    expect(out).toContain('blue')
-    expect(out).toContain('star')
-    expect(out).toContain('retro')
+    expect(out).toMatch(/^欢迎页风格：star（/)
+    expect(out).toContain('blue / star / retro')
+    expect(app.slash.get('welcome')?.description).toContain('默认 star')
+    expect(app.prefs.welcomeStyle).toBeUndefined()
     await app.dispose()
+  })
+
+  it.each(['blue', 'retro'])('重启保留已保存的 %s 偏好', async (style) => {
+    const app = makeApp({ prefsPath })
+    runWelcome(app, style)
+    await app.dispose()
+    const restarted = makeApp({ prefsPath })
+    expect(runWelcome(restarted).join('')).toContain(`欢迎页风格：${style}（`)
+    await restarted.dispose()
   })
 
   it('blue/retro/star 写 prefs 落盘；非法参数不落盘', async () => {

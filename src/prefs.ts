@@ -26,9 +26,14 @@ export type PersistedPanel = (typeof PERSISTED_PANELS)[number]
 export const FOOTER_INFO_LEVELS = ['full', 'compact', 'off'] as const
 export type FooterInfoLevel = (typeof FOOTER_INFO_LEVELS)[number]
 
-/** 欢迎页风格档位：blue 新版蓝鲸抱星（默认）/ star 紫鲸举星 / retro 复古小鲸鱼。 */
+/** 欢迎页风格档位：blue 蓝鲸抱星 / star 紫鲸举星 / retro 复古小鲸鱼。 */
 export const WELCOME_STYLES = ['blue', 'star', 'retro'] as const
 export type WelcomeStyle = (typeof WELCOME_STYLES)[number]
+export const DEFAULT_WELCOME_STYLE: WelcomeStyle = 'star'
+
+export function isWelcomeStyle(value: unknown): value is WelcomeStyle {
+  return WELCOME_STYLES.some(style => style === value)
+}
 
 /** 偏好文件形状（全部可选；未知 key 读取时丢弃，前向兼容）。 */
 export interface TuiPrefs {
@@ -56,7 +61,7 @@ export interface TuiPrefs {
   ghostSuggest?: boolean
   /** scrollback 缓冲行数上限（缺省 1000；调高增加内存与 replay 成本）。 */
   scrollbackMaxLines?: number
-  /** 欢迎页风格（缺省 blue 蓝鲸新版；star 紫鲸 / retro 复古小鲸鱼；/welcome 切换，下次启动生效）。 */
+  /** 欢迎页风格（缺省使用 DEFAULT_WELCOME_STYLE，/welcome 切换后下次启动生效）。 */
   welcomeStyle?: WelcomeStyle
 }
 
@@ -91,9 +96,7 @@ export function parsePrefs(text: string): TuiPrefs {
   }
   if (typeof obj.notifyOs === 'boolean') prefs.notifyOs = obj.notifyOs
   if (typeof obj.ghostSuggest === 'boolean') prefs.ghostSuggest = obj.ghostSuggest
-  if (typeof obj.welcomeStyle === 'string' && (WELCOME_STYLES as readonly string[]).includes(obj.welcomeStyle)) {
-    prefs.welcomeStyle = obj.welcomeStyle as WelcomeStyle
-  }
+  if (isWelcomeStyle(obj.welcomeStyle)) prefs.welcomeStyle = obj.welcomeStyle
   if (typeof obj.scrollbackMaxLines === 'number'
     && Number.isInteger(obj.scrollbackMaxLines)
     && obj.scrollbackMaxLines >= 1) {

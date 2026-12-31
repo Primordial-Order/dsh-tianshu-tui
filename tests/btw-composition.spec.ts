@@ -235,7 +235,7 @@ describe('btw real Loader composition', () => {
 
     // attach 完成判据：启动 context bar 到位。
     await vi.waitFor(() => {
-      expect(stdout.text()).toContain('📁')
+      expect(stdout.text()).toContain('dsh-tianshu-tui')
     }, { timeout: 10_000 })
 
     // 真实输入路径：键入 /btw 命令 + Enter 提交。

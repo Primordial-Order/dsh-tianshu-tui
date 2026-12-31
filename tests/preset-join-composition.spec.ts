@@ -252,7 +252,7 @@ describe('preset-join real composition', () => {
     await ctx.loader.await()
 
     await vi.waitFor(() => {
-      expect(stdout.text()).toContain('📁')
+      expect(stdout.text()).toContain('dsh-tianshu-tui')
     }, { timeout: 10_000 })
 
     const roster = ctx.reflect.get('agentPresets', false) as {

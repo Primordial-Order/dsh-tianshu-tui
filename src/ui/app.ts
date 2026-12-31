@@ -19,10 +19,14 @@
  */
 
 import { randomUUID } from 'node:crypto'
+import { homedir } from 'node:os'
 import { gitBranch, gitDirtyCount, isGitRepo } from '../git-status.js'
 import {
+  DEFAULT_WELCOME_STYLE,
   FOOTER_INFO_LEVELS,
   GLANCE_HIDEABLE_SEGMENTS,
+  WELCOME_STYLES,
+  isWelcomeStyle,
   prefsEnabled,
   readPrefs,
   writePrefs,
@@ -47,7 +51,7 @@ import type {} from '@deepseek-ai/dsh-user-questions'
 import type { AskUserQuestionAnswer } from '@deepseek-ai/dsh-user-questions'
 import { assistantDeltas } from '../adapter/assistant-stream.js'
 import { CommitEngine } from '../engine/commit-engine.js'
-import { ANSI, color, osc52Clipboard } from '../engine/ansi.js'
+import { ANSI, color, osc52Clipboard, paintSurface } from '../engine/ansi.js'
 import {
   LiveEngine, LIVE_TOOL_CARD_MAX, assembleIdleKey, liveHasSpinner, liveMaxRowsFor,
   nextDynamicBudget, padDynamicRegion, shouldSkipIdleAssemble, workingRowsCap,
@@ -55,7 +59,7 @@ import {
 } from '../engine/live-engine.js'
 import { WriteBatcher } from '../engine/write-batcher.js'
 import { InputHandler, type KeyPress, type KeyName } from '../engine/input-handler.js'
-import { InputLine, inputViewportMaxLines } from '../engine/input-line.js'
+import { InputLine } from '../engine/input-line.js'
 import { remapSequences } from '../engine/insert-remap.js'
 import { InputController, type SlashHintEntry } from '../engine/input-controller.js'
 import { ResizeHandler } from '../engine/resize-handler.js'
@@ -85,7 +89,7 @@ import { shortSessionLabel } from '../session-label.js'
 import { sessionTitleFor } from '../adapter/session-title.js'
 import { updateNoticeText, autoRestartNoticeText, updateNoticePackage, readOwnVersion, readOwnChangelog, parseChangelog, simplifyChangelogMarkdown, checkForUpdate as runUpdateCheck, defaultUpdateCachePath, type UpdateCheckResult } from '../self-update.js'
 import { kittyKeyboardPopSeq, kittyKeyboardPushSeq, supportsOsc52 } from '../term-caps.js'
-import { getTheme, getActiveThemeName, setTheme, type RivetTheme } from '../theme.js'
+import { getUiTheme, getActiveThemeName, setTheme, type RivetTheme } from '../theme.js'
 import { displayWidth, ambiguousWideEnabled } from '../width.js'
 import { detectTerminalBackground, autoThemeFor } from '../theme-detect.js'
 import { formatSteerMessage } from '../format/steer-message.js'
@@ -218,13 +222,13 @@ import { BtwController } from '../controllers/btw-controller.js'
 import { resumeModelSelection } from '../controllers/session-manager.js'
 import { InspectSurfaceController } from '../controllers/inspect-surface.js'
 import { renderBtwPanel } from '../format/btw-panel.js'
-import { CHROME_GUTTER, WELCOME_TIPS_MAX_ITEMS, formatBlueWelcomeHero, formatCompactWelcomeHero, formatStarWelcomeHero, formatWelcomeHero, type WelcomeEnvCheck, type WelcomeTipItem } from '../format/welcome.js'
+import { CHROME_GUTTER, WELCOME_TIPS_MAX_ITEMS, formatBlueWelcomeHero, formatCompactWelcomeHero, formatWelcomeHero, type WelcomeEnvCheck, type WelcomeTipItem } from '../format/welcome.js'
 import { formatWhaleLogo, WHALE_MIN_ROWS } from '../format/whale.js'
-import { formatStarWhaleLogo } from '../format/whale-star.js'
+import { StarViewport } from './star-viewport.js'
 import { formatBlueWhaleLogo } from '../format/whale-blue.js'
-import { formatTopBar } from '../format/top-bar.js'
+import { formatStarTopBar, formatTopBar } from '../format/top-bar.js'
 import { livePresetShort } from '../preset-catalog.js'
-import { formatFooterInfo, type FooterRightSegment } from '../format/prompt-footer.js'
+import { renderPrompt } from './prompt.js'
 import { formatWarnWithHint } from '../format/error-recovery.js'
 import { pushConfirmHints } from '../format/confirm-hints.js'
 import { ActionRegistry, REWIND_DOUBLE_ESC_MS } from '../actions/registry.js'
@@ -239,10 +243,8 @@ import {
 import { OverlayKeyRouter } from '../actions/overlay-router.js'
 import { projectApprovalHints, projectInspectHints } from '../actions/projections.js'
 import type { ActionContext, BlockingKeyContext } from '../actions/types.js'
-import { formatInputFrame } from '../format/input-frame.js'
 import { formatSlashMenu } from '../format/slash-menu.js'
 import { formatSubagentDone } from '../format/subagent-line.js'
-import { glanceStatusSegments } from '../format/glance-bar.js'
 import { buildGlanceMetrics } from '../format/glance-metrics.js'
 import { MemoryBrowserOverlay } from '../format/memory-overlay.js'
 
@@ -559,6 +561,10 @@ export class TuiApp {
   private ownedHandle: AgentHandle | null = null
   private readonly initialSessionId: SessionId | undefined
   private readonly themeName: string
+  private starViewport?: StarViewport
+  private automaticTheme: boolean
+  private version: string | undefined
+  private branch: string | undefined
   private readonly onExit: (() => void) | undefined
   private readonly onRestart: (() => void) | undefined
   /** 外部编辑器触发键（Phase 6.4）；缺省 ctrl_e（ctrl+o 已恢复为推理展开）。 */
@@ -767,6 +773,7 @@ export class TuiApp {
     this.prefs = this.prefsPath === null ? {} : readPrefs(this.prefsPath)
     if (this.inputHistoryPath !== null) this.history = loadInputHistory(this.inputHistoryPath)
     this.themeName = options.theme ?? this.prefs.theme ?? 'auto'
+    this.automaticTheme = this.themeName === 'auto'
     if (this.prefs.compactMode === true) this.compactMode = true
     if (this.prefs.panels?.subagents === true) this.subagentsPanelVisible = true
     if (this.prefs.panels?.workflow === true) this.workflowPanelVisible = true
@@ -785,7 +792,12 @@ export class TuiApp {
       ...(options.lsp?.spawnFor === undefined ? {} : { spawnFor: options.lsp.spawnFor }),
       ...(options.lsp?.which === undefined ? {} : { which: options.lsp.which }),
     }
-    this.commit = new CommitEngine({ stdout: options.stdout, scrollbackMaxLines: this.prefs.scrollbackMaxLines })
+    this.commit = new CommitEngine({
+      stdout: options.stdout, scrollbackMaxLines: this.prefs.scrollbackMaxLines,
+      present: text => this.starViewport
+        ? paintSurface(this.starViewport.commit(text, this.stdout.columns, this.stdout.rows), this.theme.surface)
+        : text,
+    })
     this.live = new LiveEngine({
       stdout: options.stdout,
       reservedRows: LIVE_RESERVED_ROWS,
@@ -843,8 +855,8 @@ export class TuiApp {
         this.commitToScrollback({ text: ansi, trailingNewline: true })
       },
       getColumns: () => this.stdout.columns,
-      getTheme: () => getTheme(),
-      getThemeKey: () => 'tui-conversation',
+      getTheme: () => this.theme,
+      getThemeKey: () => this.theme.surface ?? getActiveThemeName(),
       perfMonitor: this.perfMonitor,
     })
     // Phase 6.1：命令注册表 + 内置命令装配。注册即副作用：ctx.provide 把
@@ -855,7 +867,7 @@ export class TuiApp {
     // createBuiltinCommands（registry 维度），TuiApp 只注入显隐切换 deps。
     for (const command of createBuiltinCommands({
       // #40：/theme 生效后按新主题重放当前会话历史（reset 滚动区重提交）。
-      onThemeChanged: () => { this.rerenderHistory() },
+      onThemeChanged: () => { this.automaticTheme = false; this.rerenderHistory() },
       newSession: () => this.newSession(),
       forkSession: opts => this.forkSession(opts),
       switchLiveModel: selection => this.switchLiveModel(selection as ModelSelection),
@@ -882,6 +894,7 @@ export class TuiApp {
         this.subagentsPanelVisible = false
         this.workflowPanelVisible = false
         this.commit.reset()
+        this.starViewport?.reset()
         // 真实清屏（对齐 README「清空滚动区视图」）：2J 擦可见屏、3J 清终端
         // 滚动缓冲（不支持的终端无害忽略）、光标回顶；live 区状态复位后从
         // 顶部全量重绘（lineCache 清空 → 下一帧按首帧语义绘制）。
@@ -1075,22 +1088,21 @@ export class TuiApp {
         echo(echoSessionOnly('vim', next ? 'on' : 'off'))
       },
     })
-    // 欢迎页风格：blue 默认（蓝鲸抱星 + ANSI Shadow 艺术字标题）/
-    // star 紫鲸举星 / retro 复古小鲸鱼。
     // 欢迎页在启动时已 commit 进 scrollback，运行中不重渲染——落盘下次启动生效。
+    const welcomeArgs = `[${WELCOME_STYLES.join('|')}]`
     this.slash.register({
       name: 'welcome',
       category: '配置',
-      description: '切换欢迎页风格（blue 默认 / star 紫鲸 / retro 复古，下次启动生效）',
-      argsHint: '[blue|star|retro]',
+      description: `切换欢迎页风格（blue 蓝鲸 / star 紫鲸 / retro 复古，默认 ${DEFAULT_WELCOME_STYLE}，下次启动生效）`,
+      argsHint: welcomeArgs,
       run: ({ text, echo }) => {
         const arg = text.trim()
         if (arg === '') {
-          echo(`欢迎页风格：${this.prefs.welcomeStyle ?? 'blue'}（blue / star / retro，下次启动生效）`)
+          echo(`欢迎页风格：${this.prefs.welcomeStyle ?? DEFAULT_WELCOME_STYLE}（${WELCOME_STYLES.join(' / ')}，下次启动生效）`)
           return
         }
-        if (arg !== 'blue' && arg !== 'star' && arg !== 'retro') {
-          echo('用法：/welcome 或 /welcome [blue|star|retro]')
+        if (!isWelcomeStyle(arg)) {
+          echo(`用法：/welcome 或 /welcome ${welcomeArgs}`)
           return
         }
         this.prefs.welcomeStyle = arg
@@ -1397,6 +1409,7 @@ export class TuiApp {
       /* v8 ignore next -- autoThemeFor 恒返回有效主题名，setTheme 恒 true，graphite 兜底不可达 */
       if (!setTheme(autoThemeFor(background))) setTheme('graphite')
     } else if (!setTheme(this.themeName)) {
+      this.automaticTheme = true
       // 持久化的主题已不可解析（自定义主题文件被删等）——回落 auto 检测并清掉失效偏好。
       const background = await detectTerminalBackground()
       if (!setTheme(autoThemeFor(background))) setTheme('graphite')
@@ -1404,6 +1417,13 @@ export class TuiApp {
       this.persistPrefs()
     }
 
+    // 初始化会话时就可能渲染第一帧，先确定配置状态，避免闪现错误的 /key 提示。
+    await this.refreshApiKeyReady()
+    this.version = readOwnVersion(fileURLToPath(new URL('.', import.meta.url)))
+    if ((this.prefs.welcomeStyle ?? DEFAULT_WELCOME_STYLE) === 'star') {
+      this.branch = gitBranch()
+      this.starViewport = new StarViewport(width => this.starHeader(width), line => this.displayRowsFor(line))
+    }
     const target = initialSessionId ?? this.initialSessionId ?? this.ctx.sessions.list()[0]?.id
     if (target !== undefined) await this.switchSession(target)
     else {
@@ -1442,10 +1462,12 @@ export class TuiApp {
       getCommands: () => this.slash.list(),
       getSkills: () => this.skillSurface.paletteEntries(),
       getTheme: () => this.theme,
+      getHeader: width => this.starHeader(width),
     })
     this.overlay = new OverlayController({
       stdout: this.stdout,
       getSize: () => ({ cols: this.stdout.columns, rows: this.stdout.rows }),
+      getSurface: id => id === 'command-palette' ? undefined : this.theme.surface,
       live: this.live,
       onOverlayChange: (active) => {
         this.overlayPasteEpoch += 1
@@ -1913,15 +1935,23 @@ export class TuiApp {
     if (target !== undefined) this.switchSessionGuarded(target)
   }
 
-  /**
-   * Phase 9b：把可恢复会话列表写进 scrollback（启动时）。
-   * 排除当前活跃会话；无其他可恢复会话时静默（不占位）。
-   * live 标注取 live store（listSessions 的 header 无 live 字段，
-   * 经 ctx.sessions.list() 的 id 集合判定）。
-   */
+  private starHeader(width: number): string[] {
+    const cwd = this.sessionCwd()
+    const home = homedir()
+    return formatStarTopBar({
+      width, cwd: cwd === home || cwd.startsWith(home + '/') ? '~' + cwd.slice(home.length) : cwd,
+      version: this.version, branch: this.branch,
+    }, this.theme)
+  }
+
+  /** 启动时组装顶栏与欢迎页。旧风格的恢复提示仍显示最近会话的时间。 */
   private async renderRestorableSessions(): Promise<void> {
-    await this.refreshApiKeyReady()
     const cols = this.stdout.columns
+    this.gitDirty = gitDirtyCount()
+    if (this.starViewport) return
+    const env: WelcomeEnvCheck = {
+      hasApiKey: this.apiKeyReady, isGitRepo: isGitRepo(), themeName: getActiveThemeName(), cols,
+    }
     const gutter = cols >= CHROME_GUTTER * 2 + 8 ? CHROME_GUTTER : 0
     const commitLine = (text: string): void => {
       // 不加 trailingNewline：CommitEngine 会把 true 理解成「再垫一个空行」，
@@ -1932,8 +1962,6 @@ export class TuiApp {
     // 最顶一行（对齐 grok top_bar）；分支经 gitBranch() 一次读取（静默）。
     const current = this.ctx.agentDefaultModel.currentSelection()
     const branch = gitBranch()
-    // git 未提交计数快照（footer ●N 数据源）：attach 一次 + 每 turn/end 刷新。
-    this.gitDirty = gitDirtyCount()
     const welcomePreset = livePresetShort(this.ctx, this.activeSessionId)
     for (const line of formatTopBar({
       width: cols - gutter,
@@ -1950,13 +1978,6 @@ export class TuiApp {
     const summaries = await listSessions(this.ctx)
     const others = summaries.filter(s => s.id !== active)
 
-    // 环境检查结果：唯一来源（首启与有会话统一一处，不重复渲染）。
-    const env: WelcomeEnvCheck = {
-      hasApiKey: this.apiKeyReady,
-      isGitRepo: isGitRepo(),
-      themeName: getActiveThemeName(),
-      cols,
-    }
     // 最近可恢复会话摘要（并入 tips「恢复」项，不单独占屏）。
     const recent = others[0]
     const resumeAvailable = others.length > 0
@@ -1986,27 +2007,16 @@ export class TuiApp {
       { keyHint: '/', label: 'slash 命令' },
     )
     tips.length = Math.min(tips.length, WELCOME_TIPS_MAX_ITEMS)
-    const ownVersion = readOwnVersion(fileURLToPath(new URL('.', import.meta.url)))
-    // 欢迎页风格分流（prefs.welcomeStyle，缺省 blue）：blue/star 先尝试双列
-    // 像素 hero；门禁不满足时使用紧凑单列文字块。显式 retro 保持旧布局。
+    const ownVersion = this.version
+    // blue 优先双列，空间不够时紧凑单列。retro 保持旧布局。
     let hero: string[] = []
-    const welcomeStyle = this.prefs.welcomeStyle ?? 'blue'
+    const welcomeStyle = this.prefs.welcomeStyle ?? DEFAULT_WELCOME_STYLE
     if (welcomeStyle === 'blue') {
       const blueWhale = formatBlueWhaleLogo({ width: cols, rows: this.stdout.rows })
       hero = formatBlueWelcomeHero({
         width: cols,
         rows: this.stdout.rows,
         whale: blueWhale,
-        env,
-        tips,
-        ...(ownVersion === undefined ? {} : { version: ownVersion }),
-      }, this.theme)
-    } else if (welcomeStyle === 'star') {
-      const starWhale = formatStarWhaleLogo({ width: cols, rows: this.stdout.rows })
-      hero = formatStarWelcomeHero({
-        width: cols,
-        rows: this.stdout.rows,
-        whale: starWhale,
         env,
         tips,
         ...(ownVersion === undefined ? {} : { version: ownVersion }),
@@ -2271,6 +2281,7 @@ export class TuiApp {
   /** P1：应用主题并持久化（/theme 与 picker 确认共用的写透点；未知主题 no-op）。 */
   private applyThemeAndPersist(name: string): boolean {
     if (!setTheme(name)) return false
+    this.automaticTheme = false
     this.prefs.theme = name
     this.persistPrefs()
     return true
@@ -2280,6 +2291,8 @@ export class TuiApp {
   private async applyThemeAuto(persist = false): Promise<void> {
     const background = await detectTerminalBackground()
     setTheme(autoThemeFor(background))
+    this.automaticTheme = true
+    this.rerenderHistory()
     if (persist) {
       this.prefs.theme = 'auto'
       this.persistPrefs()
@@ -2302,7 +2315,7 @@ export class TuiApp {
       picker: this.picker,
       savedTheme: this.prefs.theme,
       applyDefault: (name) => { this.applyThemeAndPersist(name) },
-      rerenderHistory: () => { this.rerenderHistory() },
+      rerenderHistory: () => { this.automaticTheme = false; this.rerenderHistory() },
       flushLiveRender: () => { this.flushLiveRender() },
       commit: (text) => { this.commitToScrollback({ text, trailingNewline: true }) },
     })
@@ -2681,7 +2694,7 @@ export class TuiApp {
   }
 
   /** 当前主题（动态读取，切主题后立即生效）。 */
-  private get theme(): RivetTheme { return getTheme() }
+  private get theme(): RivetTheme { return getUiTheme(!!this.starViewport, this.automaticTheme) }
 
   /**
    * 统一 scrollback 写入委托（C4 第二波：实现已抽至 controllers/commit-surface——
@@ -3401,6 +3414,7 @@ export class TuiApp {
     // 主题切换重建屏幕期间，不得把此前已折叠的 live 推理块带回全文展开态。
     this.reasoning.expanded = false
     this.commit.reset()
+    this.starViewport?.reset()
     this.live.reset()
     this.stdout.write(`${ANSI.ERASE_SCREEN}\x1b[3J\x1b[H`)
     this.commitRows(this.renderHistoryRows())
@@ -3572,6 +3586,7 @@ export class TuiApp {
         this.flushSubmitQueue(event.data.reason.kind === 'aborted' ? 'aborted' : 'completed')
         // A3：回合边界刷新 git 未提交计数（footer ●N；不逐帧 spawn）。
         this.gitDirty = gitDirtyCount()
+        this.branch = gitBranch()
         // A5：回合结束复位工具卡展开态（工具已结算，展开无意义）。
         this.expandedToolCallId = null
         if (event.data.reason.kind !== 'aborted') {
@@ -3639,6 +3654,7 @@ export class TuiApp {
       },
     })
     const rows = formatToolViewCard({
+      columns: this.stdout.columns,
       toolName: tool.name,
       argumentsRaw: tool.arguments,
       content,
@@ -3652,7 +3668,7 @@ export class TuiApp {
     // ——live 区进行中卡的消失与 scrollback 结算卡的出现衔接为一次提交。
     void this.flushStream().then(() => {
       if (this.disposed) return
-      this.commitToScrollback({ text: rows.join('\n'), trailingNewline: true })
+      this.commitToScrollback({ text: rows.join('\n'), trailingNewline: !this.starViewport })
       this.renderBatcher.schedule()
     })
   }
@@ -3813,7 +3829,7 @@ export class TuiApp {
     const renderStart = performance.now()
     const theme = this.theme
     const termCols = this.stdout.columns
-    const gutter = termCols >= CHROME_GUTTER * 2 + 8 ? CHROME_GUTTER : 0
+    const gutter = theme.star && termCols >= 30 ? 3 : termCols >= CHROME_GUTTER * 2 + 8 ? CHROME_GUTTER : 0
     const cols = Math.max(1, termCols - gutter * 2)
     const tightViewport = this.stdout.rows < WHALE_MIN_ROWS
     const compactLive = this.compactMode || tightViewport
@@ -3831,10 +3847,15 @@ export class TuiApp {
     // C4 概念稿 A：turn_status 形态——glance 状态行升级为 spinner（运行中
     // braille 帧循环 / 等待输入 pulsing ◆）+ 阶段文本；null 不占位。
     const now = Date.now()
+    const approvalPeek = this.approval.peek()
+    const toolCall = approvalPeek && findApprovalToolCall(approvalPeek.req, this.transcript?.view)
+    const pendingTools = this.transcript?.view.tools.filter(t =>
+      t.result === undefined && (!theme.star || t.callId !== toolCall?.callId)) ?? []
+    const toolStatus = theme.star && (approvalPeek !== null || pendingTools.length > 0)
     const snapshot = buildLiveSnapshot({
       cols,
       theme,
-      glanceStatus: glance.status,
+      glanceStatus: toolStatus ? null : glance.status,
       glanceError: glance.error,
       tick: this.tick,
       agentRunning: this.liveAgent?.state.status === 'running',
@@ -3976,7 +3997,6 @@ export class TuiApp {
 
     // 进行中的工具卡（无 result 的 tool/call）；标题优先 presentCall 意图
     //（tool/call 时解析缓存），缺省回落 toolArgSummary 启发式。
-    const pendingTools = this.transcript?.view.tools.filter(t => t.result === undefined) ?? []
     const overflow = Math.max(0, pendingTools.length - LIVE_TOOL_CARD_MAX)
     const shownTools = overflow > 0 ? pendingTools.slice(-LIVE_TOOL_CARD_MAX) : pendingTools
     for (const [i, tool] of shownTools.entries()) {
@@ -4037,14 +4057,13 @@ export class TuiApp {
     }
     // 审批键位提示段：registry 逐帧投影（p 段随前缀可得性进出）；footer 与审批卡键位行同消费（同源）。
     const approvalHintSegs = projectApprovalHints(this.actions.list(), this.actionCtx)
-    const approvalPeek = this.approval.peek()
     if (approvalPeek !== null) {
-      const toolCall = findApprovalToolCall(approvalPeek.req, this.transcript?.view)
-      const diff = toolCall === undefined
+      const diff = !toolCall
         ? null
-        : formatPermissionDiff({ toolName: toolCall.name, arguments: toolCall.arguments }, this.theme)
+        : formatPermissionDiff({ columns: cols, toolName: toolCall.name, arguments: toolCall.arguments }, theme)
       for (const line of formatApprovalCard({
         columns: cols,
+        maxRows: Math.max(3, this.stdout.rows - 15),
         toolName: approvalPeek.req.toolName,
         ...(approvalPeek.req.reason === undefined ? {} : { reason: approvalPeek.req.reason }),
         diffLines: diff,
@@ -4102,61 +4121,20 @@ export class TuiApp {
     // 可见但不可用的建议会误导用户；btw 侧问放行键入（不吞键），不在此列。
     const ghostBlocked = this.question.isPending || this.approval.isPending
     this.inputLine.setGhost(ghostBlocked ? null : (this.slashGhostText() ?? this.historyGhostText()))
-    // CC PromptInput marginTop={1}：轨前 1 行呼吸，不填视口。
-    lines.push({ text: '' })
-    // 输入轨（Claude Code 形态）：上下圆角横线、左右不封。轨线色
-    // normal 雾蓝 / plan warning / auto error。caret 行 +1、列不修正。
-    const planProj = this.projectionCache?.plan as PlanProjectionWire | undefined
-    const modeColor = planProj?.pending === true || planProj?.active === true
-      ? theme.warning
-      : this.approval.alwaysApprove ? theme.error : theme.secondary
-    const promptColor = this.liveAgent?.state.status === 'running' ? theme.dim : modeColor
-    const inputView = this.inputLine.displayLinesWithCaret({
-      maxWidth: cols,
-      // 长草稿视窗裁剪（3..16 行随终端高度；超出折叠为「… 上/下 N 行」）
-      maxLines: inputViewportMaxLines(this.stdout.rows),
-    })
-    const framedLines = inputView.lines.map((line) => (
-      line.startsWith('❯ ') ? `${color('❯', promptColor)}${line.slice(1)}` : line
-    ))
-    const frame = formatInputFrame({
-      columns: cols,
-      lines: framedLines,
-      caretLine: inputView.caret.line,
-      caretCol: inputView.caret.col,
-      planActive: planProj?.active === true,
-      planPending: planProj?.pending === true,
-      alwaysApprove: this.approval.alwaysApprove,
-    }, theme)
-    for (const [i, line] of frame.lines.entries()) {
-      lines.push(i === frame.caretLine ? { text: line, caretCol: frame.caretCol } : { text: line })
-    }
-
-    // C4：footer 分层两行（对齐 kimi-code）——行 1 状态行：左 mode/快捷键、
-    // 右状态段（预设/model/API/git；priority 大者先丢：●N 200 最先 → API 100
-    // → glance 段字符串缺省下标序即从后丢）；行 2 指标行：context/tokens/cost
-    // 等（full 档；compact 仅行 1，off 全关）。
-    const bottomMetrics = this.glanceMetrics()
-    const apiSeg: FooterRightSegment = { text: `API ${this.apiKeyReady ? '✓' : '✗'}`, priority: 100 }
-    const dirtySeg: FooterRightSegment[] = this.gitDirty > 0 ? [{ text: `●${this.gitDirty}`, priority: 200 }] : []
-    const rightSegments: (string | FooterRightSegment)[] | undefined = bottomMetrics === null
-      ? (dirtySeg.length === 0 ? undefined : [apiSeg, ...dirtySeg])
-      : [...glanceStatusSegments({ ...bottomMetrics, hideSegments: this.prefs.glance?.hideSegments }), apiSeg, ...dirtySeg]
-    const footerLines = formatFooterInfo({
-      width: cols,
-      planActive: planProj?.active === true,
-      planPending: planProj?.pending === true,
-      alwaysApprove: this.approval.alwaysApprove,
-      approvalPending: this.approval.isPending,
-      inspectOpen: this.inspect.any(),
-      // 上下文提示段由 action registry 投影（actions/projections；同源动作表）。
-      approvalHints: approvalHintSegs,
-      inspectHints: this.footerInspectHints,
+    const plan = this.projectionCache?.plan as PlanProjectionWire | undefined
+    const metrics = this.glanceMetrics()
+    lines.push(...renderPrompt({
+      input: this.inputLine, width: cols, rows: this.stdout.rows,
+      running: this.liveAgent?.state.status === 'running',
+      blocked: ghostBlocked, feedback: !!(approvalPeek?.feedbackMode || questionPeek?.feedbackMode),
+      planActive: plan?.active === true, planPending: plan?.pending === true,
+      alwaysApprove: this.approval.alwaysApprove, approvalPending: theme.star ? ghostBlocked : this.approval.isPending,
+      inspectOpen: this.inspect.any(), inspectHints: this.footerInspectHints,
+      approvalHints: approvalHintSegs, apiReady: this.apiKeyReady, gitDirty: this.gitDirty,
       level: this.prefs.footerInfo ?? 'full',
-      ...(rightSegments !== undefined ? { rightSegments } : {}),
-      ...(bottomMetrics !== null ? { metrics: { ...bottomMetrics, hideSegments: this.prefs.glance?.hideSegments } } : {}),
-    }, theme)
-    for (const line of footerLines) lines.push({ text: line })
+      ...(metrics ? { metrics: { ...metrics, hideSegments: toolStatus
+        ? [...(this.prefs.glance?.hideSegments ?? []), 'elapsed'] : this.prefs.glance?.hideSegments } } : {}),
+    }, theme))
 
     if (gutter > 0) {
       const pad = ' '.repeat(gutter)
@@ -4212,7 +4190,11 @@ export class TuiApp {
     this.dynamicRowsHighWater = next.highWater
     const padded = padDynamicRegion(lines, chromeStart, Math.max(0, next.budget - absorbedRows), rowsForLine, { pad: !skipPad })
     const chromeTail = padded.lines.length - padded.chromeStart
-    this.live.render(padded.lines, chromeTail > 0 ? { reservedTail: chromeTail } : undefined)
+    const painted = this.starViewport?.frame(padded.lines, padded.chromeStart, termCols, terminalRows, {
+      hasApiKey: this.apiKeyReady, cols: termCols, themeName: getActiveThemeName(), isGitRepo: !!this.branch,
+    }, theme) ?? padded.lines
+    if (this.starViewport) this.live.setMaxRows(terminalRows)
+    this.live.render(painted, chromeTail > 0 ? { reservedTail: chromeTail } : undefined)
     this.perfMonitor.record('renderLive', performance.now() - renderStart)
   }
 

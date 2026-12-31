@@ -2,7 +2,7 @@
  * 复现探针：#36 后续用户反馈——「Ctrl+C 打断执行后输入框消失、无法继续输入」。
  *
  * 覆盖：
- * A. agent running → Ctrl+C（handleAbort）→ 主屏下一帧是否含输入轨（╭ 框线 + ❯）
+ * A. agent running → Ctrl+C（handleAbort）→ 主屏下一帧是否含输入轨（输入提示符）
  * B. Tab（palette execute 模式）→ Enter 执行命令 → agent running → Ctrl+C → 主屏含输入轨
  * C. Tab 打开 palette 后 Ctrl+C → palette 关闭 + overlay 释放 + 主屏恢复
  *
@@ -112,7 +112,7 @@ function forceRunning(ctx: Context & MockCtx, app: TuiApp): void {
   for (const handler of handlers) handler({ agent: { id }, status: 'running' })
 }
 
-/** 断言主屏写屏（renderLive 输出）含输入轨框线（╭ = 输入框可见）。 */
+/** 断言主屏写屏（renderLive 输出）含输入轨框线（❯ = 输入框可见）。 */
 function written(stdout: ReturnType<typeof makeStdout>): string {
   return stdout.write.mock.calls.map(c => `${c[0]}`).join('')
 }
@@ -136,7 +136,7 @@ function sessionEventBus(ctx: Context & MockCtx): (id: SessionId, event: Record<
 describe('复现：Ctrl+C 打断后输入框可见性', () => {
   afterEach(() => { vi.restoreAllMocks() })
 
-  it('A: running 中 Ctrl+C → abort 后主屏含输入轨（╭）', async () => {
+  it('A: running 中 Ctrl+C → abort 后主屏含输入轨（❯）', async () => {
     const { app, ctx, agent, stdin, stdout } = await bootApp()
     forceRunning(ctx, app)
 
@@ -147,7 +147,7 @@ describe('复现：Ctrl+C 打断后输入框可见性', () => {
     const out = written(stdout)
     expect(out).toContain('已取消')
     // 输入框可见性：主屏写屏含输入轨框线
-    expect(out).toContain('╭')
+    expect(out).toContain('❯')
     await app.dispose()
   })
 
@@ -169,7 +169,7 @@ describe('复现：Ctrl+C 打断后输入框可见性', () => {
     expect(agent.cancel).toHaveBeenCalledTimes(1)
     const out = written(stdout)
     expect(out).toContain('已取消')
-    expect(out).toContain('╭')
+    expect(out).toContain('❯')
     await app.dispose()
   })
 
@@ -184,7 +184,7 @@ describe('复现：Ctrl+C 打断后输入框可见性', () => {
 
     const out = written(stdout)
     expect(out).toContain('\x1B[?1049l') // 退出 alt screen
-    expect(out).toContain('╭')            // 主屏输入轨回来
+    expect(out).toContain('❯')            // 主屏输入轨回来
     await app.dispose()
   })
 
@@ -205,7 +205,7 @@ describe('复现：Ctrl+C 打断后输入框可见性', () => {
 
     const out = written(stdout)
     expect(agent.cancel).toHaveBeenCalledTimes(1)
-    expect(out).toContain('╭') // 输入轨仍在（渲染未抛异常）
+    expect(out).toContain('❯') // 输入轨仍在（渲染未抛异常）
     await app.dispose()
   })
 
@@ -241,7 +241,7 @@ describe('复现：Ctrl+C 打断后输入框可见性', () => {
 
     // live=false 后主屏仍渲染输入轨
     const out1 = written(stdout)
-    expect(out1).toContain('╭')
+    expect(out1).toContain('❯')
 
     // 且输入链路仍可用
     stdin.emit('data', 'x')
@@ -262,7 +262,7 @@ describe('复现：Ctrl+C 打断后输入框可见性', () => {
 
     const out = written(stdout)
     expect(out).toContain('\x1B[?1049l') // overlay 已释放
-    expect(out).toContain('╭')            // 主屏输入轨恢复
+    expect(out).toContain('❯')            // 主屏输入轨恢复
     expect(out).toContain('已取消')
     await app.dispose()
   })

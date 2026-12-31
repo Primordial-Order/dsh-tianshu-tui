@@ -275,7 +275,7 @@ describe('tui real Loader composition through cordis.yml', () => {
   it('tui-runner fiber activates without launcher cmdlineArgs/appExit', async () => {
     const { stdout } = await boot()
     await vi.waitFor(() => {
-      expect(stdout.text()).toContain('📁')
+      expect(stdout.text()).toContain('dsh-tianshu-tui')
     }, { timeout: 10_000 })
   }, 15_000)
 
@@ -284,7 +284,7 @@ describe('tui real Loader composition through cordis.yml', () => {
   it('tui-runner activates without optional goals/subagents services', async () => {
     const { stdout } = await boot({ withGoalSubagent: false })
     await vi.waitFor(() => {
-      expect(stdout.text()).toContain('📁')
+      expect(stdout.text()).toContain('dsh-tianshu-tui')
     }, { timeout: 10_000 })
   }, 15_000)
 
@@ -294,7 +294,7 @@ describe('tui real Loader composition through cordis.yml', () => {
     // attach 是 runner 内的异步路径：以首帧渲染为完成判据（启动 context bar +
     // 输入行都到 fake stdout）。
     await vi.waitFor(() => {
-      expect(stdout.text()).toContain('📁')
+      expect(stdout.text()).toContain('dsh-tianshu-tui')
       expect(stdout.text()).toContain('❯')
     }, { timeout: 10_000 })
 
@@ -344,7 +344,7 @@ describe('tui real Loader composition through cordis.yml', () => {
   it('fiber dispose 后重挂载 tui-runner 不抛 DUPLICATE_PROVIDER（interactionDisposer 随 dispose 释放）', async () => {
     const { stdout, tuiCtx, remount } = await boot()
     await vi.waitFor(() => {
-      expect(stdout.text()).toContain('📁')
+      expect(stdout.text()).toContain('dsh-tianshu-tui')
     }, { timeout: 10_000 })
 
     // 选择性 dispose：只拆 tui-runner fiber（userQuestions 等服务树保持运行）。
@@ -367,7 +367,7 @@ describe('tui real Loader composition through cordis.yml', () => {
   it('切会话结算挂起审批/提问（跨会话残留归零，approval fail-closed / question ASK_CANCELLED）', async () => {
     const { ctx, stdout } = await boot()
     await vi.waitFor(() => {
-      expect(stdout.text()).toContain('📁')
+      expect(stdout.text()).toContain('dsh-tianshu-tui')
     }, { timeout: 10_000 })
 
     const sessionId = ctx.sessions.list()[0]!.id
@@ -394,7 +394,8 @@ describe('tui real Loader composition through cordis.yml', () => {
     // 等两卡真正挂起（渲染进帧）再切会话——否则 detach 先跑、挂起落空。
     await vi.waitFor(() => {
       expect(stdout.text()).toContain('继续？')
-      expect(stdout.text()).toContain('审批 · bash')
+      expect(stdout.text()).toContain('等待审批')
+      expect(stdout.text()).toContain('允许执行 bash')
     }, { timeout: 10_000 })
 
     // 经真实命令面（tui.commands 服务）切会话：newSession → detachProjections。
@@ -412,7 +413,7 @@ describe('tui real Loader composition through cordis.yml', () => {
   it('0.4.0 真实 dsh-jobs-local 组合：tui 挂载 attachController 后允许 owner job 启动并经 /tasks kill 终止', async () => {
     const { ctx, stdout } = await boot()
     await vi.waitFor(() => {
-      expect(stdout.text()).toContain('📁')
+      expect(stdout.text()).toContain('dsh-tianshu-tui')
     }, { timeout: 10_000 })
 
     const sessionId = ctx.sessions.list()[0]!.id

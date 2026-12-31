@@ -9,8 +9,37 @@
  * 宽度守恒：任何输入下每行显示宽度 ≤ width。
  */
 import { color } from '../engine/ansi.js'
-import type { RivetTheme } from '../theme.js'
-import { displayWidth } from '../width.js'
+import { STAR_COLORS, type RivetTheme } from '../theme.js'
+import { useAsciiBorders } from '../term-caps.js'
+import { displayWidth, truncateToDisplayWidth } from '../width.js'
+
+/** 欢迎页和命令面板共享三行顶栏。窄屏先收起版本、分支，再折叠目录。 */
+export function formatStarTopBar(
+  input: { width: number; cwd: string; version?: string; branch?: string },
+  theme: RivetTheme,
+): string[] {
+  const gutter = input.width >= 30 ? '   ' : ''
+  const width = Math.max(0, input.width - gutter.length * 2)
+  const ascii = useAsciiBorders()
+  const icon = color(ascii ? '*' : '✦', theme.warning, { bold: true })
+  const name = color('dsh-tianshu-tui', theme.brandColor, { bold: true })
+  const label = icon + '  ' + name
+  const version = input.version ? '  ' + color('v' + input.version.replace(/^v/, ''), theme.muted) : ''
+  const left = displayWidth(label + version) + 18 <= width ? label + version : truncateToDisplayWidth(label, width)
+  const room = Math.max(0, width - displayWidth(left) - 2)
+  const branch = input.branch ? '   ' + color((ascii ? '' : '⎇  ') + input.branch, theme.secondary, { bold: true }) : ''
+  const git = displayWidth(branch) + 8 <= room ? branch : ''
+  const pathWidth = room - displayWidth(git)
+  const cwd = displayWidth(input.cwd) > pathWidth ? '…/' + input.cwd.split(/[/\\]/).pop() : input.cwd
+  const right = color(truncateToDisplayWidth(cwd, pathWidth), theme.surface ? STAR_COLORS.text : theme.primary) + git
+  const space = ' '.repeat(Math.max(0, width - displayWidth(left + right)))
+  const rail = ascii ? '-' : '─'
+  return [
+    '',
+    gutter + left + space + right,
+    gutter + color(rail.repeat(Math.floor(width / displayWidth(rail))), theme.surface ? STAR_COLORS.bar : theme.dim),
+  ]
+}
 
 /** formatTopBar 的渲染输入。 */
 export interface FormatTopBarInput {

@@ -17,7 +17,7 @@ import { color } from '../engine/ansi.js'
 import { resolveChromeColors } from './chrome-colors.js'
 import { useAsciiBorders } from '../term-caps.js'
 import type { RivetTheme } from '../theme.js'
-import { displayWidth } from '../width.js'
+import { displayWidth, truncateToDisplayWidth } from '../width.js'
 import type { FooterInfoLevel } from '../prefs.js'
 import type { FormatGlanceBarInput } from './glance-bar.js'
 import { formatGlanceMetricsLine } from './glance-bar.js'
@@ -70,6 +70,10 @@ export function footerTipIndex(now: number = Date.now()): number {
 
 /** formatFooterInfo 的渲染输入（行 1 输入 + 档位 + 行 2 指标数据源）。 */
 export interface FormatFooterInfoInput extends FormatPromptFooterInput {
+  running?: boolean
+  apiReady?: boolean
+  feedback?: boolean
+  gitDirty?: number
   /** 信息密度档位：full 两行 / compact 仅状态行 / off 全关（缺省 full）。 */
   level?: FooterInfoLevel
   /** 指标段（行 2 数据源）；缺省或空 metrics 不渲染行 2。 */
@@ -87,11 +91,56 @@ export interface FormatFooterInfoInput extends FormatPromptFooterInput {
 export function formatFooterInfo(input: FormatFooterInfoInput, theme: RivetTheme): string[] {
   const level = input.level ?? 'full'
   if (level === 'off') return []
+  if (theme.star) return starFooter(input, theme)
   const lines = formatPromptFooter(input, theme)
   if (level === 'compact' || input.metrics === undefined) return lines
   const metricLines = formatGlanceMetricsLine({ ...input.metrics, width: input.width }, theme)
   if (metricLines.length === 0) return lines
   return [...lines, metricLines[0].text]
+}
+
+function starFooter(input: FormatFooterInfoInput, theme: RivetTheme): string[] {
+  const { width, metrics, running, apiReady, gitDirty } = input
+  const ascii = input.ascii ?? useAsciiBorders()
+  const plan = input.planActive || input.planPending
+  const name = plan ? (input.planPending ? 'plan…' : 'plan') : input.alwaysApprove ? 'auto' : 'normal'
+  const glyph = ascii ? '*' : plan ? '◈' : input.alwaysApprove ? '⚡' : '●'
+  const tone = plan ? theme.warning : input.alwaysApprove ? theme.error : theme.success
+  const mode = glyph + ' ' + name
+  let left = color(displayWidth(mode) <= width ? mode : truncateToDisplayWidth(name, width), tone, { bold: true })
+  const hint = input.feedback ? 'Enter 提交   Esc 返回' : input.approvalPending ? '等待选择'
+    : input.inspectOpen ? (input.inspectHints ?? DEFAULT_INSPECT_HINTS).join('   ')
+    : running ? 'Ctrl+T 转向   Ctrl+C 中断' : 'Shift+Tab 切换模式'
+  if (displayWidth(left + hint) + 3 <= width) left += '   ' + color(hint, theme.muted)
+
+  // 按真实可用宽度依次放入模型、上下文、预设和附加信息。缺少配置优先提示。
+  const separator = color('  ·  ', theme.muted, { bold: true })
+  let right = ''
+  const add = (item: string): boolean => {
+    const next = right ? right + separator + item : item
+    if (displayWidth(left + next) + 2 > width) return false
+    right = next
+    return true
+  }
+  if (apiReady === false) add(color('/key 配置 API', theme.warning))
+  if (metrics?.modelName) add(color(metrics.modelName, theme.primary, { bold: true }))
+  const hidden = metrics?.hideSegments ?? []
+  const ratio = metrics?.contextRatio
+  const context = ratio !== undefined && !hidden.includes('context')
+    && add(color(`上下文  ${Math.round(ratio * 100)}%`, ratio >= 0.8 ? theme.warning : theme.userColor))
+  if (!context && apiReady) add(color('API 已配置', theme.muted))
+  if (metrics?.preset) add(color(metrics.preset, theme.muted))
+  if (metrics?.effort && !hidden.includes('effort')) add(color('◎' + metrics.effort, theme.muted))
+  if (metrics?.stalled) add(color('停滞', theme.warning))
+  if (gitDirty) add(color('●' + gitDirty, theme.warning))
+  const lines = [right ? left + ' '.repeat(width - displayWidth(left + right)) + right : left]
+  if (input.level !== 'compact' && metrics) {
+    const detail = formatGlanceMetricsLine({
+      ...metrics, width, hideSegments: context ? [...hidden, 'context'] : hidden,
+    }, theme)
+    if (detail[0]) lines.push(detail[0].text)
+  }
+  return lines
 }
 
 /**
