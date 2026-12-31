@@ -16,7 +16,7 @@
  *     └── 尾部不完整 block → getLiveTail → LiveEngine 底部重绘
  */
 
-import { formatMarkdown } from '../format/markdown.js'
+import { assistantLayout, formatMarkdown } from '../format/markdown.js'
 import { capLiveTailMarkdownSafe } from '../live-tail-cap.js'
 import type { RivetTheme } from '../theme.js'
 import type { TuiPerfMonitor } from './perf-monitor.js'
@@ -155,14 +155,17 @@ export class StreamRenderer {
   getLiveTailLines(maxRows: number, extraTail = ''): string[] {
     const tail = this.pending + extraTail
     if (!tail) return []
-    const capped = capLiveTailMarkdownSafe(tail, this.options.getColumns(), maxRows)
-    return capped ? capped.split('\n') : []
+    const layout = assistantLayout(this.options.getTheme(), this.options.getColumns(), true)
+    const capped = capLiveTailMarkdownSafe(tail, layout.width, maxRows)
+    return capped ? layout.rows(capped.split('\n'), !this.committedAny).slice(-maxRows) : []
   }
 
   private commitText(text: string): boolean {
     const trimmed = text.replace(/\n+$/, '')
     if (!trimmed.trim()) return false
-    const columns = this.options.getColumns()
+    const theme = this.options.getTheme()
+    const layout = assistantLayout(theme, this.options.getColumns())
+    const columns = layout.width
     const cacheable = Buffer.byteLength(trimmed, 'utf8') <= StreamRenderer.CACHE_MAX_TEXT
     const language = trimmed.startsWith('```')
       ? (trimmed.slice(3).split(/\s|\n/, 1)[0] ?? '')
@@ -183,7 +186,7 @@ export class StreamRenderer {
       }
       const render = () => formatMarkdown(
         { text: trimmed, columns },
-        this.options.getTheme(),
+        theme,
       )
       const rendered = this.options.perfMonitor?.measure('formatMarkdown', render) ?? render()
       if (rendered.length === 0) return false
@@ -196,7 +199,8 @@ export class StreamRenderer {
         }
       }
     }
-    this.options.commit(ansi)
+    // 星标属于消息起点，不可随单个稳定块缓存，否则重复段落会多画标记。
+    this.options.commit(theme.star ? layout.rows(ansi.split('\n'), !this.committedAny).join('\n') : ansi)
     this.committedAny = true
     return true
   }

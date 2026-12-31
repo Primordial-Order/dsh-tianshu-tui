@@ -15,7 +15,8 @@
  */
 
 import { color } from '../engine/ansi.js'
-import type { RivetTheme } from '../theme.js'
+import { STAR_COLORS, type RivetTheme } from '../theme.js'
+import { messageGutter, paintPanelRow } from './bg-block.js'
 import { useAsciiGlyphs } from '../term-caps.js'
 import { displayWidth, wrapToDisplayWidth } from '../width.js'
 
@@ -105,6 +106,27 @@ export function formatRailedMessage(input: FormatRailedMessageInput, theme: Rive
  * @returns 渲染行数组（每行含导轨前缀）。
  */
 export function formatUserMessage(input: FormatUserMessageInput, theme: RivetTheme): string[] {
+  if (theme.star && input.width >= 8) {
+    const gutter = messageGutter(input.width)
+    const width = input.width - 2 * gutter
+    const marker = useAsciiGlyphs() ? '>' : '❯'
+    const prefix = `  ${color(marker, theme.secondary, { bold: true })}  `
+    const offset = displayWidth(prefix)
+    const surface = theme.surface ? STAR_COLORS.input : undefined
+    const row = (line: string) => ' '.repeat(gutter) + paintPanelRow(line, width, surface)
+    const lines: string[] = []
+    const ink = theme.surface ? STAR_COLORS.fg : theme.userColor
+    for (const line of input.content.split('\n')) {
+      // 不缩写 @file:，避免复制或回填时丢失引用语法。按显示列折行后再着色。
+      for (const part of wrapToDisplayWidth(line, width - offset - 1)) {
+        const styled = part.split(/(@(?:file:)?(?:"[^"]+"|[^\s@]+))/u)
+          .map((span, i) => i % 2 ? color(span, theme.primary, { bold: true }) : color(span, ink))
+          .join('')
+        lines.push(row((lines.length === 0 ? prefix : ' '.repeat(offset)) + styled))
+      }
+    }
+    return surface ? [row(''), ...lines, row('')] : lines
+  }
   // marker 由 useAsciiGlyphs 统一裁决：legacy conhost 与低色深终端（chalk.level<3）
   // 走 ASCII 轨（❯ 在 GBK 点阵下 tofu，见 term-caps 模块头注释）；现代真彩终端用 ▌。
   const marker = useAsciiGlyphs() ? '>' : '▌'

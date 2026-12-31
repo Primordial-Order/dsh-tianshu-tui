@@ -26,6 +26,8 @@ export const WRITE_PREVIEW_LINES = 4
 
 /** formatPermissionDiff 的输入：待审批工具调用的名与原始参数。 */
 export interface PermissionDiffInput {
+  /** 预览可用宽度，已扣除 live 区外侧边距。 */
+  columns?: number
   /** 工具名（transcript tool.name）。 */
   toolName: string
   /** 原始参数 JSON 字符串（transcript tool.arguments）。 */
@@ -138,7 +140,7 @@ function extractReplacePair(
   args: Record<string, unknown>,
 ): { path: string | null; oldText: string | null; newText: string | null } {
   return {
-    path: asString(args.path),
+    path: asString(args.path) ?? asString(args.file_path),
     oldText: asString(args.old_str) ?? asString(args.old_string),
     newText: asString(args.new_str) ?? asString(args.new_string),
   }
@@ -151,7 +153,7 @@ function formatWritePreview(
   theme: RivetTheme,
 ): string[] {
   const head = content.split('\n').slice(0, WRITE_PREVIEW_LINES)
-  const lines = [`${path} 新文件内容预览:`]
+  const lines = [theme.star ? '    ' + color(path, theme.primary, { bold: true }) + color('    写入预览', theme.muted) : `${path} 新文件内容预览:`]
   for (const line of head) lines.push(`  ${line}`)
   if (content.split('\n').length > WRITE_PREVIEW_LINES) {
     // muted 缺失是真实边界（spec 显式构造缺 muted 的 theme 验证省略号分支）
@@ -167,9 +169,20 @@ function formatReplaceDiff(
   oldText: string,
   newText: string,
   theme: RivetTheme,
+  columns: number | undefined,
+  startLine: unknown,
 ): string[] {
   const diff = { path, oldText, newText }
   const { adds, dels } = fileDiffStats([diff])
+  if (theme.star) {
+    const header = '    ' + color(path, theme.primary, { bold: true }) +
+      '    ' + color(`+${adds}`, theme.success) + '  ' + color(`−${dels}`, theme.error)
+    return [header, ...renderFileDiff(diff, {
+      columns: columns ?? 80,
+      maxLines: APPROVAL_DIFF_MAX_LINES,
+      ...(typeof startLine === 'number' && Number.isSafeInteger(startLine) && startLine > 0 ? { startLine } : {}),
+    }, theme)]
+  }
   return [
     color(`${path} (+${adds} −${dels})`, theme.warning),
     ...renderFileDiff(diff, { maxLines: APPROVAL_DIFF_MAX_LINES }, theme),
@@ -212,7 +225,7 @@ export function formatPermissionDiff(
         return null
       }
       if (oldText === newText) return null
-      return formatReplaceDiff(path, oldText, newText, theme)
+      return formatReplaceDiff(path, oldText, newText, theme, input.columns, args.start_line)
     }
     if (args.command === 'create') {
       const path = asString(args.path)
@@ -224,7 +237,7 @@ export function formatPermissionDiff(
   }
 
   if (input.toolName === 'write_file') {
-    const path = asString(args.path)
+    const path = asString(args.path) ?? asString(args.file_path)
     const content = asString(args.content) ?? asString(args.file_text)
     if (path === null || content === null) return null
     return formatWritePreview(path, content, theme)
@@ -234,7 +247,7 @@ export function formatPermissionDiff(
     const { path, oldText, newText } = extractReplacePair(args)
     if (path === null || oldText === null || newText === null) return null
     if (oldText === newText) return null
-    return formatReplaceDiff(path, oldText, newText, theme)
+    return formatReplaceDiff(path, oldText, newText, theme, input.columns, args.start_line)
   }
 
   return null

@@ -21,8 +21,9 @@ import type { RivetTheme } from '../theme.js'
 import type { TranscriptMessage, TranscriptToolCall, TranscriptView } from '../adapter/transcript.js'
 import type { ResolvedToolViews } from '../adapter/tool-view.js'
 import { formatUserMessage } from '../format/user-message.js'
-import { formatMarkdown } from '../format/markdown.js'
-import { formatToolCard } from '../format/tool-card.js'
+import { assistantLayout, formatMarkdown } from '../format/markdown.js'
+import { formatToolCard, formatToolCardLive } from '../format/tool-card.js'
+import { messageGutter } from '../format/bg-block.js'
 import { formatToolViewCard } from '../format/tool-view-card.js'
 import { formatReasoningBlock } from '../format/reasoning.js'
 import { parseToolArguments } from '../format/tool-meta.js'
@@ -146,7 +147,8 @@ export function renderMessageRows(
       ...(options.compact === undefined ? {} : { compact: options.compact }),
     }, theme).map(ansi => ({ ansi, kind: 'assistant' as const })))
   }
-  rows.push(...formatMarkdown({ text: message.text, columns }, theme)
+  const layout = assistantLayout(theme, columns)
+  rows.push(...layout.rows(formatMarkdown({ text: message.text, columns: layout.width }, theme))
     .map(ansi => ({ ansi, kind: 'assistant' as const })))
   return rows
 }
@@ -191,10 +193,23 @@ export function renderToolRows(
   tool: TranscriptToolCall,
   theme: RivetTheme,
   options: RenderTranscriptOptions = {},
+  columns?: number,
 ): RenderedRow[] {
   const result = tool.result
   if (result === undefined) {
     const args = parseToolArguments(tool.arguments)
+    if (theme.star) {
+      const fullWidth = columns ?? 80
+      const gutter = messageGutter(fullWidth)
+      const rows = formatToolCardLive({
+        toolName: tool.name,
+        toolInput: args,
+        columns: fullWidth - gutter * 2,
+        compact: options.compact,
+        expanded: options.expanded,
+      }, theme)
+      return rows.map(line => ({ ansi: ' '.repeat(gutter) + line, kind: 'tool' as const }))
+    }
     const rows = formatToolCard({
       toolName: tool.name,
       content: '',
@@ -207,6 +222,7 @@ export function renderToolRows(
   const { content, isError } = toolResultText(result)
   const views = options.resolveViews?.(tool) ?? {}
   const rows = formatToolViewCard({
+    ...(columns === undefined ? {} : { columns }),
     toolName: tool.name,
     argumentsRaw: tool.arguments,
     content,
@@ -248,10 +264,13 @@ export function renderTranscript(
     if (tool === undefined || (message !== undefined && message.seq <= tool.seq)) {
       /* v8 ignore next -- 循环条件保证两指针至少一个未尽；tool undefined 时 message 必存在 */
       if (message === undefined) break
-      rows.push(...renderMessageRows(message, theme, columns, options))
+      const next = renderMessageRows(message, theme, columns, options)
+      if (theme.star && next.length && rows.length) rows.push({ kind: 'system', ansi: '' })
+      rows.push(...next)
       mi++
     } else {
-      rows.push(...renderToolRows(tool, theme, options))
+      if (theme.star && rows.length && rows.at(-1)?.kind !== 'tool') rows.push({ kind: 'system', ansi: '' })
+      rows.push(...renderToolRows(tool, theme, options, columns))
       ti++
     }
   }

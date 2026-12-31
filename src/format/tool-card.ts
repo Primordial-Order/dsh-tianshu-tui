@@ -16,7 +16,7 @@
  */
 
 import { color } from '../engine/ansi.js'
-import type { RivetTheme } from '../theme.js'
+import { STAR_COLORS, type RivetTheme } from '../theme.js'
 import { displayWidth, truncateToDisplayWidth } from '../width.js'
 import { useAsciiGlyphs } from '../term-caps.js'
 import {
@@ -114,11 +114,19 @@ export function toolCardTitle(toolName: string, toolInput?: Record<string, unkno
  * @returns 缩进后的行数组。
  */
 export function indentToolBody(bodyLines: readonly string[], indent: string, theme: RivetTheme): string[] {
+  if (theme.star) {
+    const stem = color(useAsciiGlyphs() ? '+-' : '└─', theme.surface ? STAR_COLORS.bar : theme.dim)
+    return bodyLines.map((line, index) => `${indent}    ${index ? '  ' : stem}  ${line}`)
+  }
   return indentLiveCardBody(bodyLines, indent, theme)
 }
 
 /** formatToolCardHeader 的输入：标题行的状态与文本。 */
 export interface ToolCardHeaderInput {
+  /** Star 模式下的原始参数，优先使用完整路径而非截断后的 basename。 */
+  toolInput?: Record<string, unknown>
+  /** 进行中卡片的动画帧。 */
+  tick?: number
   /** 工具名（家族着色与待答问判定）。 */
   toolName: string
   /** 标题文本（无色；通常为 toolCardTitle 产出或 presenter title）。 */
@@ -145,7 +153,33 @@ export interface ToolCardHeaderInput {
 /** Diff 增删统计徽标（+N 绿 / −M 红）；零变更返回 undefined。 */
 export function formatDiffStatBadge(adds: number, dels: number, theme: RivetTheme): string | undefined {
   if (adds <= 0 && dels <= 0) return undefined
-  return `${color(`+${adds}`, theme.success)} ${color(`−${dels}`, theme.error)}`
+  return color(`+${adds}`, theme.success, { bold: !!theme.star }) + (theme.star ? '  ' : ' ') +
+    color(`−${dels}`, theme.error, { bold: !!theme.star })
+}
+
+/** 只翻译已知操作。其他工具沿用 presenter 的原始意图，避免从任意标题推测行为。 */
+function starTitle(input: ToolCardHeaderInput, theme: RivetTheme): string {
+  const { toolName, toolInput: args, title } = input
+  const path = args?.file_path ?? args?.path
+  let verb = ''
+  let detail: unknown
+  switch (toolName) {
+    case 'read_file': verb = '读取'; detail = path; break
+    case 'edit_file': verb = '修改'; detail = path; break
+    case 'write_file': verb = '写入'; detail = path; break
+    case 'str_replace_editor':
+      verb = args?.command === 'view' ? '读取' : args?.command === 'create' ? '写入' : '修改'
+      detail = path
+      break
+    case 'bash': case 'run_tests': verb = '运行'; detail = args?.command; break
+  }
+  if (!verb || typeof detail !== 'string' || !detail) return color(title, theme.userColor, { bold: true })
+  const suffix = title.match(/ ⚠ .*$/u)?.[0] ?? ''
+  const newline = detail.indexOf('\n')
+  const main = newline < 0 ? detail : detail.slice(0, newline) + ' …'
+  return color(verb, theme.userColor, { bold: true }) + '  ' +
+    color(main, verb === '运行' ? theme.userColor : theme.primary) +
+    (suffix ? color(suffix, theme.warning) : '')
 }
 
 export function formatToolCardHeader(input: ToolCardHeaderInput, theme: RivetTheme): string {
@@ -155,8 +189,14 @@ export function formatToolCardHeader(input: ToolCardHeaderInput, theme: RivetThe
   const bulletColor = isError ? theme.error : isQuestion ? theme.warning : streaming ? theme.dim : theme.success
   const bulletGlyph = liveCardGlyph(
     isError ? 'error' : isQuestion ? 'question' : streaming ? 'running' : 'success',
-    { ascii: useAscii },
+    { ascii: useAscii, ...(input.tick !== undefined ? { tick: input.tick } : {}) },
   )
+  if (theme.star) {
+    const glyph = color(bulletGlyph, streaming && !isError && !isQuestion ? theme.secondary : bulletColor, { bold: true })
+    const duration = elapsedMs !== undefined && elapsedMs >= 1000 && !badge
+      ? '   ' + color(formatElapsed(elapsedMs), theme.muted) : ''
+    return `${indent} ${glyph}  ${starTitle(input, theme)}${badge ? '    ' + badge : duration}`
+  }
   // 家族着色（Phase 7.2）：标题色按功能域取主题语义 token；待答问保持 warning。
   const tColor = isQuestion ? theme.warning : toolFamilyColor(toolName, theme)
   let header = `${indent}${color(bulletGlyph, bulletColor)} ${color(title, tColor, { bold: true })}`
@@ -201,6 +241,7 @@ export function formatToolCard(input: FormatToolCardInput, theme: RivetTheme): s
 
   const header = formatToolCardHeader({
     toolName,
+    ...(toolInput === undefined ? {} : { toolInput }),
     title: toolCardTitle(toolName, toolInput, rawPath),
     isError,
     streaming,
@@ -211,6 +252,12 @@ export function formatToolCard(input: FormatToolCardInput, theme: RivetTheme): s
 
   const lines: string[] = [header]
 
+  if (theme.star && !isError && !expanded && !streaming) {
+    if (writeDiffStats && diffBadge) return lines
+    if (toolName === 'read_file' && trimmed && typeof (toolInput?.file_path ?? toolInput?.path) === 'string') {
+      return [header + '    ' + color(`${trimmed.split('\n').length} 行`, theme.muted)]
+    }
+  }
   if (!trimmed) {
     lines.push(`${indent}${color(LIVE_CARD_BODY_FIRST, theme.dim)}${color('(无输出)', theme.muted)}`)
     return lines
@@ -329,6 +376,19 @@ export interface FormatToolCardLiveInput {
  */
 export function formatToolCardLive(input: FormatToolCardLiveInput, theme: RivetTheme): string[] {
   const title = input.title ?? toolCardTitle(input.toolName, input.toolInput)
+  if (theme.star) {
+    const header = formatToolCardHeader({ ...input, title, streaming: true }, theme)
+    const rows = [header]
+    if (!input.compact) {
+      const body: string[] = []
+      if (input.expanded && input.toolInput && Object.keys(input.toolInput).length) body.push(JSON.stringify(input.toolInput))
+      const count = input.tailLines ?? 3
+      const tail = input.outputTailLines ?? input.outputTail?.trimEnd().split('\n')
+      if (tail && count > 0) body.push(...tail.slice(-count))
+      rows.push(...indentToolBody(body.map(line => color(line, theme.muted)), '', theme))
+    }
+    return rows.map(line => truncateToDisplayWidth(line, input.columns))
+  }
   const useAscii = useAsciiGlyphs()
   const bullet = liveCardGlyph('running', {
     ascii: useAscii,

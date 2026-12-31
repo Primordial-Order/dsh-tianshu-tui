@@ -7,9 +7,10 @@
  * 键位行下追加反馈提示行。小窗口 compact 只保留提示行（diff 仍由
  * formatPermissionDiff 产出，调用方决定是否传入）。
  */
-import { color } from '../engine/ansi.js'
+import { color, paintBackground } from '../engine/ansi.js'
 import { boxCharsFor } from '../box-chars.js'
-import type { RivetTheme } from '../theme.js'
+import { STAR_COLORS, type RivetTheme } from '../theme.js'
+import { useAsciiGlyphs } from '../term-caps.js'
 import { displayWidth, truncateToDisplayWidth } from '../width.js'
 
 /**
@@ -30,6 +31,8 @@ const DEFAULT_KEY_HINT_SEGMENTS: readonly string[] =
 
 /** formatApprovalCard 的渲染输入。 */
 export interface FormatApprovalCardInput {
+  /** 给整张审批卡的行预算，优先保留当前可用的决策键。 */
+  maxRows?: number
   /** 终端列数（轨线外宽 = columns）。 */
   columns: number
   /** 待审批工具名。 */
@@ -83,6 +86,7 @@ export function formatRailsBlock(
  */
 export function formatApprovalCard(input: FormatApprovalCardInput, theme: RivetTheme): string[] {
   if (input.columns <= 0) return []
+  if (theme.star) return starApproval(input, theme)
   const why = input.reason === undefined || input.reason === '' ? '' : `（${input.reason}）`
   const diff = input.diffLines
   const hasDiff = diff !== undefined && diff !== null && diff.length > 0
@@ -103,4 +107,87 @@ export function formatApprovalCard(input: FormatApprovalCardInput, theme: RivetT
     body,
     theme.warning,
   )
+}
+
+/** 只展示动作注册表提供的键。先缩间距，再收起低频选项，避免从右截掉取消键。 */
+function decisionRows(input: FormatApprovalCardInput, theme: RivetTheme, room: number): string[] {
+  const width = input.columns
+  if (input.feedback) {
+    const text = width >= 44 ? '  说明拒绝原因    Enter 提交反馈    Esc 返回' : 'Enter 提交  Esc 返回'
+    return [color(displayWidth(text) <= width ? text : 'Esc 返回', theme.muted)]
+  }
+  const segments = input.keyHintSegments ?? DEFAULT_KEY_HINT_SEGMENTS
+  const hints = new Map(segments.map(s => {
+    const [key = '', ...label] = s.split(' ')
+    return [key.toLowerCase(), label.join(' ')]
+  }))
+  const hot = ['y', 'n', 'f', 'esc'].filter(k => hints.has(k))
+  const label = (key: string) => {
+    if (key === 'y') return '允许一次'
+    if (key === 'a') return '本会话放行'
+    if (key === 'p') return '本会话记住命令前缀'
+    return hints.get(key) ?? ''
+  }
+  const name = (key: string) => key === 'esc' ? 'Esc' : key
+  const secondary = theme.surface ? STAR_COLORS.key : theme.secondary
+  const keycap = (key: string) => {
+    const ink = key === 'y' ? theme.success : key === 'n' ? theme.error : secondary
+    const base = key === 'y' ? '#204344' : key === 'n' ? '#462D42' : STAR_COLORS.chip
+    const cap = color(` ${name(key)} `, ink, { bold: true })
+    return (theme.surface ? paintBackground(cap, base) : cap) + '  ' + color(label(key), theme.userColor, { bold: true })
+  }
+  const rows: string[] = []
+  const full = '  ' + hot.map(keycap).join('      ')
+  const tight = hot.map(keycap).join(' ')
+  const short = hot.map(k => `${name(k)} ${k === 'y' ? '允许' : label(k)}`).join('  ')
+  const essential = hot.filter(k => k !== 'f').map(name).join(' ')
+  const primary = [full, tight, short, hot.map(name).join(' '), essential].find(s => displayWidth(s) <= width)
+  if (primary !== undefined) rows.push(primary)
+  else rows.push(hot.filter(k => k === 'y' || k === 'n').join(' '), hints.has('esc') ? 'Esc' : '')
+  const minor = [...hints.keys()].filter(k => !hot.includes(k))
+  if (minor.length && rows.length < room) {
+    const extra = minor.map(k => color(name(k), secondary, { bold: true }) + ' ' + color(label(k), theme.muted)).join('     ')
+    if (displayWidth(extra) <= width) rows.push((displayWidth(extra) + 3 <= width ? '   ' : '') + extra)
+  }
+  return rows
+}
+
+function starApproval(input: FormatApprovalCardInput, theme: RivetTheme): string[] {
+  const { columns, toolName } = input
+  const limit = Math.max(3, input.maxRows ?? 24)
+  const ascii = useAsciiGlyphs()
+  const separator = ascii ? '-' : '─'
+  const rule = color(separator.repeat(Math.floor(columns / displayWidth(separator))), theme.surface ? '#7A644A' : theme.warning)
+  const diff = input.diffLines ?? []
+  const file = diff.length > 0 && ['edit_file', 'str_replace_editor', 'write_file'].includes(toolName)
+  const title = color(` ${ascii ? '!' : '◆'}  等待审批`, theme.warning, { bold: true })
+  const ask = file ? '允许修改这个文件吗？' : `允许执行 ${toolName}？`
+  const why = input.reason ? `（${input.reason}）` : ''
+  const blind = '（diff 不可见）'
+  const inlineWarning = !diff.length && displayWidth(ask + why + blind) <= columns
+  const prompt = color(ask + why, theme.surface ? STAR_COLORS.fg : theme.userColor, { bold: true }) +
+    (inlineWarning ? color(blind, theme.warning) : '')
+  const actions = decisionRows(input, theme, limit - 2)
+  const body: string[] = [displayWidth(title + prompt) + 4 <= columns ? title + '    ' + prompt : prompt]
+  // t 会放行整个工具。文件名之外也保留授权对象，避免审批动作的范围含糊。
+  if (file && displayWidth(body[0] + toolName) + 4 <= columns) body[0] += '    ' + color(toolName, theme.muted)
+  const room = limit - actions.length - 1
+  if (!diff.length) {
+    if (!inlineWarning && room > 0) body.push(color(blind, theme.warning))
+  } else if (input.compact && file) {
+    if (room > 0) body.push((diff[0] ?? '') + color('  预览已折叠', theme.warning))
+  } else if (diff.length <= room) {
+    body.push(...diff)
+  } else if (room > 0) {
+    // 不让大块输出把审批键挤出视口。保留路径和开头的上下文，明确提示截断。
+    if (room === 1 && toolName === 'bash') body.push((diff[1] ?? '') + ' ' + (diff[0] ?? ''))
+    else if (room === 1) body.push(color('预览不完整 ', theme.warning) + (diff[0] ?? ''))
+    else body.push(...diff.slice(0, room - 1), color(`  … 预览已折叠 ${diff.length - room + 1} 行`, theme.warning))
+  }
+  const spare = limit - body.length - actions.length
+  if (spare >= 3 && !input.compact) body.push('')
+  if (spare >= 4 && file && body.length > 2 && !input.compact) body.splice(2, 0, '')
+  if (spare >= 5 && actions.length > 1 && !input.compact) actions.splice(1, 0, '')
+  const lines = spare >= 2 ? [rule, ...body, ...actions, rule] : [...body, ...actions]
+  return lines.map(line => truncateToDisplayWidth(line, columns))
 }

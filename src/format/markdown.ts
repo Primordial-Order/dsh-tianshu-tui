@@ -9,7 +9,10 @@
  */
 
 import { color, hyperlink } from '../engine/ansi.js'
-import type { RivetTheme } from '../theme.js'
+import { STAR_COLORS, type RivetTheme } from '../theme.js'
+import { messageGutter } from './bg-block.js'
+import { useAsciiGlyphs } from '../term-caps.js'
+import { displayWidth, wrapToDisplayWidth } from '../width.js'
 import { hiddenLinesMarker } from './hidden-lines.js'
 import { diffLineColor, isDiffContent } from './diff.js'
 import { latexToBlock } from '../pi/latex-block.js'
@@ -40,6 +43,7 @@ export interface Block {
   language?: string
   content: string
   items?: string[]
+  markers?: string[]
 }
 
 // ── Keyword sets (unchanged from markdown-render.tsx) ──────────
@@ -230,7 +234,7 @@ export function parseInline(text: string): Segment[] {
  * @param text - 完整 Markdown 文本（可多行）。
  * @returns 按出现序的 Block 数组。
  */
-export function parseBlocks(text: string): Block[] {
+export function parseBlocks(text: string, keepNumbering = false): Block[] {
   const lines = text.split('\n')
   const blocks: Block[] = []
   let i = 0
@@ -303,12 +307,14 @@ export function parseBlocks(text: string): Block[] {
 
     if (/^(\s*[-*]\s|\s*\d+\.\s)/.test(line)) {
       const items: string[] = []
+      const markers: string[] = []
       while (i < lines.length) {
         const item = lines[i]
         if (item === undefined || !/^(\s*[-*]\s|\s*\d+\.\s)/.test(item)) break
+        if (keepNumbering) markers.push(item.match(/^\s*(\d+\.)/)?.[1] ?? '')
         items.push(item.replace(/^\s*[-*]\s|\s*\d+\.\s/, '')); i++
       }
-      blocks.push({ type: 'list', content: items.join('\n'), items }); continue
+      blocks.push({ type: 'list', content: items.join('\n'), items, ...(keepNumbering ? { markers } : {}) }); continue
     }
 
     if (line.includes('|') && i + 1 < lines.length && /^\|?[\s-:|]+\|?$/.test(lines[i + 1] ?? '')) {
@@ -433,10 +439,10 @@ function formatSegment(seg: Segment, theme: RivetTheme): string {
   }
   // 水墨原则：强调靠字重(bold/italic)而非满屏着色。显式色 > 行内代码(墨紫) > 中性前景。
   // 旧实现把所有 bold/em 都染成 primary 紫微紫 → 正文一片紫；改为中性默认前景。
-  const fgHex = seg.color ?? (seg.code ? theme.secondary : '')
+  const fgHex = seg.color ?? (seg.code ? (theme.star ? theme.primary : theme.secondary) : theme.star ? theme.userColor : '')
 
   // 使用 color() 包裹，除非是普通文本
-  if (seg.color || seg.code || seg.bold || seg.italic || seg.underline || seg.dimmed) {
+  if (theme.star || seg.color || seg.code || seg.bold || seg.italic || seg.underline || seg.dimmed) {
     s = color(seg.code ? ` ${seg.text} ` : seg.text, fgHex, opts)
   }
   // markdown 链接 → OSC 8 可点击（支持的终端；其余保持下划线纯文本）
@@ -584,8 +590,14 @@ function formatBlock(block: Block, columns: number, theme: RivetTheme): string[]
     }
     case 'list': {
       const items = block.items ?? block.content.split('\n')
-      for (const item of items) {
+      for (const [index, item] of items.entries()) {
         const itemAnsi = formatInlineToAnsi(parseInline(item), theme)
+        const marker = block.markers?.[index]
+        if (theme.star && marker) {
+          const ink = theme.surface ? STAR_COLORS.key : theme.secondary
+          result.push(`${color(marker, ink, { bold: true })}  ${itemAnsi}`)
+          continue
+        }
         result.push(`${color(uiGlyphs().listItem, theme.secondary)} ${highlightCodeLineNumber(itemAnsi, theme)}`)
       }
       break
@@ -614,7 +626,7 @@ function formatBlock(block: Block, columns: number, theme: RivetTheme): string[]
         if (gitFormattedLine) {
           result.push(gitFormattedLine)
         } else {
-          const formatted = color(formatInlineToAnsi(parseInline(renderMathInText(line)), theme), theme.assistantColor)
+          const formatted = color(formatInlineToAnsi(parseInline(renderMathInText(line)), theme), theme.star ? theme.userColor : theme.assistantColor)
           result.push(highlightCodeLineNumber(formatted, theme))
         }
       }
@@ -636,6 +648,30 @@ export interface FormatMarkdownInput {
   columns: number
 }
 
+/** 实时尾部与已提交的 Markdown 共用缩进。实时区的外边距由 LiveEngine 装配方提供。 */
+export function assistantLayout(theme: RivetTheme, columns: number, live = false) {
+  const gutter = messageGutter(columns)
+  const glyph = useAsciiGlyphs() ? '*' : '✦'
+  const indent = displayWidth(glyph) + 3
+  const enabled = theme.star && columns >= 2 * gutter + indent + 2
+  const width = enabled ? columns - 2 * gutter - indent : columns
+  const rows = (lines: string[], first = true): string[] => {
+    if (!enabled) return lines
+    const outer = live ? '' : ' '.repeat(gutter)
+    const mark = ` ${color(glyph, theme.secondary, { bold: true })}  `
+    const result: string[] = []
+    for (const line of lines) {
+      const parts = displayWidth(line) > width ? wrapToDisplayWidth(line, width) : [line]
+      for (const part of parts) {
+        const prefix = first && result.length === 0 ? mark : ' '.repeat(indent)
+        result.push(outer + prefix + color(part, theme.userColor))
+      }
+    }
+    return result
+  }
+  return { width, rows }
+}
+
 /**
  * 将 Markdown 文本格式化为 ANSI 行数组。
  *
@@ -650,8 +686,9 @@ export function formatMarkdown(input: FormatMarkdownInput, theme: RivetTheme): s
 
   const result: string[] = []
 
-  // 检测编号行格式（read_file 工具输出）
-  if (!hasMarkdown(input.text) && NUMBERED_LINE_RE.test(input.text)) {
+  // 纯数字列表也保留原始序号。read_file 的编号行使用竖线，不触发列表解析。
+  const markdown = hasMarkdown(input.text) || (theme.star && /^\s*\d+\.\s/m.test(input.text))
+  if (!markdown && NUMBERED_LINE_RE.test(input.text)) {
     const lang = input.language ?? guessLang(input.text)
     const langConfig = lang ? keywordsForLang(lang) : null
     const keywords = langConfig?.keywords ?? null
@@ -669,7 +706,7 @@ export function formatMarkdown(input: FormatMarkdownInput, theme: RivetTheme): s
   }
 
   // 纯文本快速路径
-  if (!hasMarkdown(input.text)) {
+  if (!markdown) {
     for (const line of input.text.split('\n')) {
       const gitFormatted = tryFormatGitCommitLine(line, theme)
       if (gitFormatted) {
@@ -680,7 +717,7 @@ export function formatMarkdown(input: FormatMarkdownInput, theme: RivetTheme): s
     }
   } else {
     // 完整 Markdown 解析
-    const blocks = parseBlocks(input.text)
+    const blocks = parseBlocks(input.text, theme.star)
     for (const block of blocks) {
       result.push(...formatBlock(block, input.columns, theme))
     }

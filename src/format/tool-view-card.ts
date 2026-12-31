@@ -15,6 +15,8 @@
 import { structuredPatch } from 'diff'
 import type { FileDiff, ToolCallView, ToolResultView } from '@deepseek-ai/dsh-tools'
 import { color } from '../engine/ansi.js'
+import { displayWidth, truncateToDisplayWidth, wrapToDisplayWidth } from '../width.js'
+import { messageGutter, paintPanelRow } from './bg-block.js'
 import type { RivetTheme } from '../theme.js'
 import { truncationHint } from '../truncation-marker.js'
 import { hiddenLinesMarker } from './hidden-lines.js'
@@ -47,17 +49,22 @@ type DiffRowKind = 'add' | 'del' | 'ctx' | 'gap'
 interface DiffRow {
   kind: DiffRowKind
   text: string
+  /** 相对于 oldText / newText 的片段行，仅有可信起点时换算成文件行。 */
+  line?: number
 }
 
 /** structuredPatch 一个 hunk 的行 → DiffRow（`\ No newline` 标注是补丁元信息，剥掉）。 */
-function hunkRows(lines: readonly string[]): DiffRow[] {
+function hunkRows(lines: readonly string[], oldLine: number, newLine: number): DiffRow[] {
   const rows: DiffRow[] = []
   for (const line of lines) {
     if (line.startsWith('\\')) continue
     const text = line.slice(1)
-    if (line.startsWith('+')) rows.push({ kind: 'add', text })
-    else if (line.startsWith('-')) rows.push({ kind: 'del', text })
-    else rows.push({ kind: 'ctx', text })
+    if (line.startsWith('+')) rows.push({ kind: 'add', text, line: newLine++ })
+    else if (line.startsWith('-')) rows.push({ kind: 'del', text, line: oldLine++ })
+    else {
+      rows.push({ kind: 'ctx', text, line: newLine++ })
+      oldLine++
+    }
   }
   return rows
 }
@@ -71,7 +78,7 @@ function fileDiffRows(diff: FileDiff): DiffRow[] {
   const rows: DiffRow[] = []
   for (const hunk of patch.hunks) {
     if (rows.length > 0) rows.push({ kind: 'gap', text: '' })
-    rows.push(...hunkRows(hunk.lines))
+    rows.push(...hunkRows(hunk.lines, hunk.oldStart, hunk.newStart))
   }
   return rows
 }
@@ -95,6 +102,10 @@ export function fileDiffStats(diffs: readonly FileDiff[]): { adds: number; dels:
 
 /** renderFileDiff 的渲染选项。 */
 export interface RenderFileDiffOptions {
+  /** 审批预览的内容区宽度，不含外侧留白。 */
+  columns?: number
+  /** 调用有明确的原文件起点时才展示行号，绝不猜测。 */
+  startLine?: number
   /** 正文行数上限（超限头尾对半 + 隐藏行标记）；缺省不设限。 */
   maxLines?: number
 }
@@ -111,6 +122,22 @@ export interface RenderFileDiffOptions {
 export function renderFileDiff(diff: FileDiff, options: RenderFileDiffOptions, theme: RivetTheme): string[] {
   const rows = fileDiffRows(diff)
   const render = (row: DiffRow): string => {
+    if (theme.star && options.columns !== undefined && row.kind !== 'gap') {
+      const width = options.columns
+      const margin = width >= 16 ? ' ' : ''
+      const n = options.startLine !== undefined && row.line !== undefined && width >= 32
+        ? color(String(options.startLine + row.line - 1).padStart(4) + '   ', theme.muted)
+        : ''
+      const ink = row.kind === 'add' ? theme.success : row.kind === 'del' ? theme.error : theme.userColor
+      const sign = row.kind === 'add' ? '+' : row.kind === 'del' ? '-' : ' '
+      const bg = theme.surface && row.kind !== 'ctx' ? (row.kind === 'add' ? '#173736' : '#402538') : undefined
+      const line = n + color(sign, ink, { bold: true }) + color('  ' + row.text.replace(/\t/g, '    '), ink)
+      const available = Math.max(1, width - 2 * margin.length)
+      const clipped = displayWidth(line) > available
+        ? truncateToDisplayWidth(line, available - displayWidth('…')) + '…'
+        : line
+      return margin + paintPanelRow(clipped, available, bg)
+    }
     switch (row.kind) {
       case 'add': return color(`+ ${row.text}`, theme.success)
       case 'del': return color(`- ${row.text}`, theme.error)
@@ -131,6 +158,8 @@ export function renderFileDiff(diff: FileDiff, options: RenderFileDiffOptions, t
 
 /** formatToolViewCard 的渲染输入：一次已结算工具调用 + 可选渲染意图。 */
 export interface FormatToolViewCardInput {
+  /** 终端全宽，已结算工具行自行留出滚动区两侧边距。 */
+  columns?: number
   /** 工具名（模型原样产出）。 */
   toolName: string
   /** 原始参数 JSON 字符串（标题启发式与 generic 回落用）。 */
@@ -166,6 +195,11 @@ function diffCard(
   const title = view.title ?? input.callView?.title ?? toolCardTitle(input.toolName, toolInput)
   const { adds, dels } = fileDiffStats(view.diffs)
   const badge = input.isError ? undefined : formatDiffStatBadge(adds, dels, theme)
+  const paths = new Set(view.diffs.map(d => d.path))
+  const path = view.diffs[0]?.path
+  if (theme.star && path && paths.size === 1 && !input.isError && !input.expanded && badge) {
+    return [formatToolCardHeader({ toolName: 'edit_file', title, toolInput: { path }, badge }, theme)]
+  }
   const lines: string[] = [formatToolCardHeader({
     toolName: input.toolName,
     title,
@@ -180,7 +214,7 @@ function diffCard(
     return lines
   }
 
-  const multiPath = new Set(view.diffs.map(d => d.path)).size > 1
+  const multiPath = paths.size > 1
   const body: string[] = []
   for (const diff of view.diffs) {
     if (body.length > 0) body.push(color('⋯', theme.dim))
@@ -210,6 +244,7 @@ function terminalCard(
       : undefined
   const lines: string[] = [formatToolCardHeader({
     toolName: input.toolName,
+    ...(toolInput === undefined ? {} : { toolInput }),
     title,
     isError: input.isError,
     ...(input.elapsedMs === undefined ? {} : { elapsedMs: input.elapsedMs }),
@@ -258,10 +293,27 @@ function foldViewContent(view: ToolResultView & { card: 'generic' }): string | u
  * @returns ANSI 行数组（标题行 + 卡片体）。
  */
 export function formatToolViewCard(input: FormatToolViewCardInput, theme: RivetTheme): string[] {
+  const rows = toolViewRows(input, theme)
+  if (!theme.star) return rows
+  const columns = input.columns ?? 80
+  const gutter = messageGutter(columns)
+  const width = columns - 2 * gutter
+  return rows.flatMap(row => wrapToDisplayWidth(row, width).map(part => ' '.repeat(gutter) + part))
+}
+
+function toolViewRows(input: FormatToolViewCardInput, theme: RivetTheme): string[] {
   const view = input.resultView
   if (view !== undefined) {
     if (view.card === 'diff') return diffCard(input, view, theme)
     if (view.card === 'terminal') return terminalCard(input, view, theme)
+    if (theme.star && view.card === 'read' && !input.isError && !input.expanded &&
+      typeof view.path === 'string' && Array.isArray(view.lines) && Number.isSafeInteger(view.totalLines)) {
+      const count = view.lines.length === view.totalLines ? String(view.totalLines) : `${view.lines.length}/${view.totalLines}`
+      return [formatToolCardHeader({
+        toolName: 'read_file', title: view.title ?? view.path, toolInput: { path: view.path },
+        badge: color(`${count} 行`, theme.muted),
+      }, theme)]
+    }
   }
   const override = view?.card === 'generic' ? foldViewContent(view) : undefined
   const toolInput = parseToolArguments(input.argumentsRaw)
