@@ -7,7 +7,7 @@
  *
  * 零 React/Ink 依赖。输出为 ANSI 格式化字符串数组（每行一个元素）。
  */
-import type { RivetTheme } from '../theme.js';
+import { type RivetTheme } from '../theme.js';
 /** 行内格式化片段：文本 + 样式标记（bold/italic/code/链接等），渲染期映射为 ANSI。 */
 export interface Segment {
     text: string;
@@ -29,6 +29,7 @@ export interface Block {
     language?: string;
     content: string;
     items?: string[];
+    markers?: string[];
 }
 /** 语言高亮配置：关键字集合 + 是否大小写不敏感匹配（SQL/Dockerfile）。 */
 export interface LangConfig {
@@ -54,7 +55,7 @@ export declare function parseInline(text: string): Segment[];
  * @param text - 完整 Markdown 文本（可多行）。
  * @returns 按出现序的 Block 数组。
  */
-export declare function parseBlocks(text: string): Block[];
+export declare function parseBlocks(text: string, keepNumbering?: boolean): Block[];
 /**
  * 单行代码语法高亮：字符串/数字/关键字/类型名/函数调用/标点/注释分段着色。
  * @param line - 单行代码文本。
@@ -99,6 +100,11 @@ export interface FormatMarkdownInput {
     /** 终端宽度 */
     columns: number;
 }
+/** 实时尾部与已提交的 Markdown 共用缩进。实时区的外边距由 LiveEngine 装配方提供。 */
+export declare function assistantLayout(theme: RivetTheme, columns: number, live?: boolean): {
+    width: number;
+    rows: (lines: string[], first?: boolean) => string[];
+};
 /**
  * 将 Markdown 文本格式化为 ANSI 行数组。
  *

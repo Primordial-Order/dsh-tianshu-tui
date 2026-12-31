@@ -19,6 +19,8 @@ export declare const APPROVAL_DIFF_MAX_LINES = 12;
 export declare const WRITE_PREVIEW_LINES = 4;
 /** formatPermissionDiff 的输入：待审批工具调用的名与原始参数。 */
 export interface PermissionDiffInput {
+    /** 预览可用宽度，已扣除 live 区外侧边距。 */
+    columns?: number;
     /** 工具名（transcript tool.name）。 */
     toolName: string;
     /** 原始参数 JSON 字符串（transcript tool.arguments）。 */

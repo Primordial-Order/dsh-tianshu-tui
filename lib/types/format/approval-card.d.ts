@@ -1,4 +1,4 @@
-import type { RivetTheme } from '../theme.js';
+import { type RivetTheme } from '../theme.js';
 /**
  * 键位提示段 → 审批卡键位行：首 token 加方括号（'y 允许' → '[y] 允许'）。
  * 段来源是 approval 域动作的 footerHint 投影（actions/projections；footer 同源）。
@@ -7,6 +7,8 @@ import type { RivetTheme } from '../theme.js';
 export declare function approvalKeyHintLine(segments: readonly string[]): string;
 /** formatApprovalCard 的渲染输入。 */
 export interface FormatApprovalCardInput {
+    /** 给整张审批卡的行预算，优先保留当前可用的决策键。 */
+    maxRows?: number;
     /** 终端列数（轨线外宽 = columns）。 */
     columns: number;
     /** 待审批工具名。 */

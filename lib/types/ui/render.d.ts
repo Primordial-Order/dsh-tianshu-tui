@@ -71,7 +71,7 @@ export declare function renderMessageRows(message: TranscriptMessage, theme: Riv
  * @param options - presenter 意图、展开与紧凑选项。
  * @returns ANSI 行数组。
  */
-export declare function renderToolRows(tool: TranscriptToolCall, theme: RivetTheme, options?: RenderTranscriptOptions): RenderedRow[];
+export declare function renderToolRows(tool: TranscriptToolCall, theme: RivetTheme, options?: RenderTranscriptOptions, columns?: number): RenderedRow[];
 /**
  * 渲染整个 transcript 到 scrollback 的完整行序列。
  * 消息与工具卡按事件 seq 交错（两个来源各自按 seq 有序，双指针归并）：

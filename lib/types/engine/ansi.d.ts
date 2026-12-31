@@ -156,6 +156,11 @@ export declare function fg(colorValue: string): string;
  * @returns SGR 背景色序列；无法解析时为空字符串
  */
 export declare function bg(colorValue: string): string;
+/** 单行底色。保留内嵌的像素和 Diff 色块，仅在其复位时接回外层底色。 */
+export declare function paintBackground(line: string, background: string): string;
+/** 在行首以当前背景擦到行尾，不添加可复制的空格，也不多占一个折行。
+ * 只在输出阶段使用。末尾换行之后的下一行归下一次写入所有。 */
+export declare function paintSurface(text: string, surface?: string): string;
 /**
  * 用 ANSI 前景色 + 可选 SGR 属性包裹文本。
  * 始终以 ANSI.RESET 结尾，防止颜色泄露。

@@ -52,6 +52,8 @@ export interface OverlayEngineOptions {
         cols: number;
         rows: number;
     };
+    /** 逐帧读取当前主题，选择器实时预览和切换无需重建引擎。 */
+    getSurface?: (id: OverlayId) => string | undefined;
     /** 进入 alt screen（overlay 激活）时触发——调用方据此暂停主屏污染检测。 */
     onEnterAltScreen?: () => void;
     /** 退出 alt screen（overlay 关闭）时触发——调用方据此恢复主屏污染检测。 */
@@ -64,6 +66,7 @@ export interface OverlayEngineOptions {
 export declare class OverlayEngine {
     private stdout;
     private getSize;
+    private readonly getSurface;
     private onEnterAltScreen?;
     private onExitAltScreen?;
     private active;

@@ -23,6 +23,7 @@ export interface OverlayControllerOptions {
         cols: number;
         rows: number;
     };
+    getSurface?: (id: OverlayId) => string | undefined;
     /** LiveEngine：overlay 激活（alt screen）期间暂停 CPR 污染检测，退出时恢复。 */
     live: Pick<LiveEngine, 'suppressProbe' | 'resumeProbe'>;
     /** overlay 激活/退出回调（供上层暂停 live 渲染/ticker 等）。 */

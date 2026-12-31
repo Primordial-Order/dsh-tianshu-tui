@@ -1,3 +1,7 @@
+/** Star 静态区左右各留三列，极窄窗口把空间还给正文。 */
+export declare function messageGutter(columns: number): number;
+/** 局部底色在内层前景复位后仍需延续。无专用底色时保留原行，不垫空格。 */
+export declare function paintPanelRow(line: string, columns: number, background?: string): string;
 /**
  * 单行垫底色并补到 width 列（ANSI 安全：超宽截断，行尾 RESET 防底色泄漏）。
  * @param line - 内容行（可含 ANSI 着色）。

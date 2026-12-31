@@ -16,6 +16,9 @@ import { type ColorSet, type ThemeName, type ThemeOverrides } from './theme-pale
 export type { ThemeName, ColorSet, ThemeOverrides };
 /** 解析后的主题：语义色 token（hex 或 chalk 命名色，随色深轨而定）+ 两个派生色函数。 */
 export interface RivetTheme {
+    /** 紫鲸版式和底色分开控制，用户选用其他调色板时仍沿用版式。 */
+    readonly star?: boolean;
+    readonly surface?: string;
     primary: string;
     secondary: string;
     success: string;
@@ -34,6 +37,23 @@ export interface RivetTheme {
     toolColor: (toolName: string) => string;
     contextColor: (pct: number) => string;
 }
+/** 天枢深色首屏、会话及命令面板共享的颜色。 */
+export declare const STAR_COLORS: {
+    readonly bg: '#19192F';
+    readonly deep: '#131427';
+    readonly input: '#22233F';
+    readonly fg: '#F7F6FF';
+    readonly text: '#DFE3F8';
+    readonly muted: '#A9B1D5';
+    readonly key: '#D7C4FF';
+    readonly chip: '#39345E';
+    readonly bar: '#414268';
+    readonly accent: '#CA9CFF';
+    readonly sky: '#9CCBFF';
+    readonly gold: '#FFDC80';
+    readonly ok: '#75E5B3';
+    readonly bad: '#FF9CA8';
+};
 /** 内置主题名列表（非空元组，供 /theme 补全与 config schema 枚举）。 */
 export declare const THEME_NAMES: [ThemeName, ...ThemeName[]];
 /** 一个主题的双色深轨解析结果 + picker 元数据。 */
@@ -99,3 +119,5 @@ export declare function getActiveThemeBackground(): 'dark' | 'light';
  * @returns 解析后的主题（激活名不可解析时落 cobalt）。
  */
 export declare function getTheme(colorLevel?: number): RivetTheme;
+/** 只为自动暗色启用专用底色。显式 graphite、亮色、自定义主题和 16 色均保留原色。 */
+export declare function getUiTheme(star: boolean, automatic: boolean, level?: import("chalk").ColorSupportLevel): RivetTheme;

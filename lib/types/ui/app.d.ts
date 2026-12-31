@@ -189,6 +189,10 @@ export declare class TuiApp {
     private ownedHandle;
     private readonly initialSessionId;
     private readonly themeName;
+    private starViewport?;
+    private automaticTheme;
+    private version;
+    private branch;
     private readonly onExit;
     private readonly onRestart;
     /** 外部编辑器触发键（Phase 6.4）；缺省 ctrl_e（ctrl+o 已恢复为推理展开）。 */
@@ -462,12 +466,8 @@ export declare class TuiApp {
      * live store 没有时走 switchSession → resume。
      */
     private restoreRecentOtherSession;
-    /**
-     * Phase 9b：把可恢复会话列表写进 scrollback（启动时）。
-     * 排除当前活跃会话；无其他可恢复会话时静默（不占位）。
-     * live 标注取 live store（listSessions 的 header 无 live 字段，
-     * 经 ctx.sessions.list() 的 id 集合判定）。
-     */
+    private starHeader;
+    /** 启动时组装顶栏与欢迎页。旧风格的恢复提示仍显示最近会话的时间。 */
     private renderRestorableSessions;
     /**
      * 新建会话：经 ctx.agents.create 铸造 session+agent，本层持有 handle。

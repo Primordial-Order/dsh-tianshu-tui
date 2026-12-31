@@ -24,6 +24,8 @@ export interface CommittedEntry {
 /** CommitEngine 构造参数。 */
 export interface CommitEngineOptions {
     stdout: WriteStream;
+    /** 写屏前装饰，入参已补齐换行，不影响 pager 原文。 */
+    present?: (text: string) => string;
     /** 是否在每次 write 后立即 drain */
     flush?: boolean;
     /** Scrollback buffer 行数上限（超出后丢弃最旧条目）。默认 1000。 */
@@ -35,6 +37,7 @@ export interface CommitEngineOptions {
  */
 export declare class CommitEngine {
     private stdout;
+    private readonly present;
     private flush;
     /**
      * Scrollback buffer: 累积所有已提交文本，供 pager overlay 读取。

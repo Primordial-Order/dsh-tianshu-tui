@@ -13,7 +13,7 @@
  * - user：marker `❯`/`▌` + userColor（formatUserMessage）
  * - steer：marker `>>`/`➤` + warning（formatSteerMessage，见 steer-message.ts）
  */
-import type { RivetTheme } from '../theme.js';
+import { type RivetTheme } from '../theme.js';
 /** formatUserMessage 的渲染输入。 */
 export interface FormatUserMessageInput {
     /** 消息文本内容 */

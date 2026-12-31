@@ -14,7 +14,7 @@
  *
  * - 状态形色双通道：› 成功绿 / ✗ 失败红 / ⠋ 进行中 dim / ? 待答黄
  */
-import type { RivetTheme } from '../theme.js';
+import { type RivetTheme } from '../theme.js';
 import { isDelegationTool } from './tool-meta.js';
 import { type ToolGroup } from './tool-group.js';
 /** formatToolCard 的渲染输入：一次工具调用的结果卡片（含流式中间态）。 */
@@ -71,6 +71,10 @@ export declare function toolCardTitle(toolName: string, toolInput?: Record<strin
 export declare function indentToolBody(bodyLines: readonly string[], indent: string, theme: RivetTheme): string[];
 /** formatToolCardHeader 的输入：标题行的状态与文本。 */
 export interface ToolCardHeaderInput {
+    /** Star 模式下的原始参数，优先使用完整路径而非截断后的 basename。 */
+    toolInput?: Record<string, unknown>;
+    /** 进行中卡片的动画帧。 */
+    tick?: number;
     /** 工具名（家族着色与待答问判定）。 */
     toolName: string;
     /** 标题文本（无色；通常为 toolCardTitle 产出或 presenter title）。 */

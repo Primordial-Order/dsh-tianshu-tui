@@ -4,8 +4,12 @@ export declare const STAR_WHALE_COLS = 44;
 export declare const STAR_WHALE_ROWS: number;
 /** 出画最小终端列数（含两侧呼吸空间）。 */
 export declare const STAR_WHALE_MIN_COLS = 56;
-/** 出画最小终端行数（画 21 行 + 少量呼吸；整块门槛由 welcome star hero 门禁）。 */
+/** 24 行终端为小鲸预留 12 行，另留顶栏、输入和状态区。 */
 export declare const STAR_WHALE_MIN_ROWS = 24;
+export declare const STAR_SMALL_WHALE_COLS = 30;
+export declare const STAR_SMALL_WHALE_ROWS: number;
+/** 44 列鲸鱼与像素标题同档；双宽块字符环境保留小鲸，标题改用文字。 */
+export declare function useSmallStarWhale(width: number, rows: number): boolean;
 /** formatStarWhaleLogo 的渲染输入（同 formatWhaleLogo）。 */
 export interface FormatStarWhaleLogoInput {
     /** 终端列数。 */
@@ -16,7 +20,7 @@ export interface FormatStarWhaleLogoInput {
     colorLevel?: number;
 }
 /**
- * 抱星鲸鱼像素画：返回在 width 内水平居中的 ANSI 行数组（STAR_WHALE_ROWS 行）。
+ * 抱星鲸鱼像素画：返回在 width 内水平居中的 ANSI 行数组（大鲸 17 行，小鲸 12 行）。
  * 窄屏、矮屏或无色终端返回空数组；双列块字符终端横向成对采样，
  * 以较低横向分辨率保留构图和显示宽度。
  * @param input - 终端尺寸与颜色能力等级。

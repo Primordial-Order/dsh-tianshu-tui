@@ -1,4 +1,4 @@
-import type { RivetTheme } from '../theme.js';
+import { type RivetTheme } from '../theme.js';
 /** formatInputFrame 的渲染输入。 */
 export interface FormatInputFrameInput {
     /** 终端列数（轨线外宽 = columns）。 */
@@ -19,6 +19,8 @@ export interface FormatInputFrameInput {
     alwaysApprove?: boolean;
     /** 强制 ASCII 模式徽标降级。 */
     ascii?: boolean;
+    /** 只在空草稿且允许发送时提供，补全和用户文字不被覆盖。 */
+    placeholder?: 'send' | 'queue';
 }
 /** formatInputFrame 的渲染结果（轨线 + 输入行 + 修正后的硬件光标行）。 */
 export interface FormatInputFrameOutput {
@@ -26,6 +28,7 @@ export interface FormatInputFrameOutput {
     caretLine: number;
     caretCol: number;
 }
+export declare function inputInset(columns: number, theme: RivetTheme): number;
 /**
  * 渲染输入轨：顶轨（非默认模式嵌胶囊）+ 输入行（无左右竖线）+ 底轨。
  */

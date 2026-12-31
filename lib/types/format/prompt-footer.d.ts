@@ -19,6 +19,10 @@ export declare function footerTipForIndex(index: number): string;
 export declare function footerTipIndex(now?: number): number;
 /** formatFooterInfo 的渲染输入（行 1 输入 + 档位 + 行 2 指标数据源）。 */
 export interface FormatFooterInfoInput extends FormatPromptFooterInput {
+    running?: boolean;
+    apiReady?: boolean;
+    feedback?: boolean;
+    gitDirty?: number;
     /** 信息密度档位：full 两行 / compact 仅状态行 / off 全关（缺省 full）。 */
     level?: FooterInfoLevel;
     /** 指标段（行 2 数据源）；缺省或空 metrics 不渲染行 2。 */

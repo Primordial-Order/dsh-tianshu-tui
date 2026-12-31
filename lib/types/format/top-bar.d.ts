@@ -1,4 +1,11 @@
-import type { RivetTheme } from '../theme.js';
+import { type RivetTheme } from '../theme.js';
+/** 欢迎页和命令面板共享三行顶栏。窄屏先收起版本、分支，再折叠目录。 */
+export declare function formatStarTopBar(input: {
+    width: number;
+    cwd: string;
+    version?: string;
+    branch?: string;
+}, theme: RivetTheme): string[];
 /** formatTopBar 的渲染输入。 */
 export interface FormatTopBarInput {
     width: number;

@@ -1,4 +1,4 @@
-import type { RivetTheme } from '../theme.js';
+import { type RivetTheme } from '../theme.js';
 /** formatBrandWelcome 的渲染输入。 */
 export interface FormatBrandWelcomeInput {
     width: number;
@@ -98,9 +98,8 @@ export declare function formatCompactWelcomeHero(input: Omit<FormatWelcomeHeroIn
 /** star 标题块宽度：standard 宽档 / mini 窄档（生成物实测，welcome-title-frames.ts）。 */
 export declare const STAR_TITLE_MAX_COLS: number;
 export declare const STAR_TITLE_MIN_COLS: number;
-/** star hero 宽屏门禁最小列数（gutter + 画 + 间隙 + 标题窄档）。 */
-export declare const STAR_HERO_MIN_COLS: number;
-/** star hero 静态矮屏门禁；选档另校验右栏高度 + 11 的整页预算。 */
+/** 小鲸与文字标题并排的最小尺寸。更窄、更矮或无色时仅排文字。 */
+export declare const STAR_HERO_MIN_COLS = 80;
 export declare const STAR_HERO_MIN_ROWS = 24;
 /** blue 生成物标题宽度常量；运行时中窄档改用 DeepSeek / Harness 文字 lockup。 */
 export declare const BLUE_TITLE_MAX_COLS: number;
@@ -122,20 +121,16 @@ export interface FormatStarWelcomeHeroInput {
     version?: string;
     /** 颜色能力等级（缺省 chalk.level）；0 不出画（艺术字/像素画无色无层次）。 */
     colorLevel?: number;
+    /** 自动主题下仅 star 欢迎块使用原画配色；显式主题保留其配色与底色。 */
+    useStarPalette?: boolean;
 }
 /** formatBlueWelcomeHero 的渲染输入（与 star 同形）。 */
 export type FormatBlueWelcomeHeroInput = FormatStarWelcomeHeroInput;
-/**
- * star 模式欢迎英雄区：左抱星鲸鱼（紫）+ 右艺术字标题块（DeepSeek» /
- * < Harness > / @tianshu·版本 / Tips / 环境行）zip。布局/降级矩阵见
- * formatPixelWelcomeHero；门禁常量 STAR_HERO_MIN_COLS / STAR_HERO_MIN_ROWS。
- * @param input - 终端尺寸、鲸鱼行、环境检查、tips 项。
- * @param theme - 当前主题（标题 brandColor BOLD、副标 secondary、标识/环境 muted）。
- * @returns ANSI 行数组；降级时空数组。
- */
+/** star 欢迎块。116×30 为双列快捷键，80×24 使用小鲸和单列快捷键。
+ * 只负责前景和局部色块，整行底色由 CommitEngine 统一恢复。 */
 export declare function formatStarWelcomeHero(input: FormatStarWelcomeHeroInput, theme: RivetTheme): string[];
 /**
- * blue 模式欢迎英雄区（默认风格）：左蓝鲸抱星 + 右标题块
+ * blue 模式欢迎英雄区：左蓝鲸抱星 + 右标题块
  * （DeepSeek / Harness / @tianshu·版本 / Tips / 环境行）zip。
  * 宽档使用 ANSI Shadow；中窄档使用简洁 DeepSeek / Harness 文字 lockup，
  * full 宽度档不用双宽块字符 ANSI Shadow。布局/降级矩阵见

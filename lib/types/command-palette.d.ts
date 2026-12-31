@@ -1,19 +1,6 @@
-/**
- * command-palette — Ctrl+P 命令面板 / Tab 命令菜单（纯状态机 + 渲染）。
- *
- * 数据源 = SlashCommandRegistry（getCommands 现取，插件扩展后可见）；
- * 分组 = SlashCommand.category（命令注册时携带；未标注归「其他」）；
- * 过滤 = 名称/描述子串 + 名称子序列，前缀优先；状态机 open/type/backspace/move/close。
- * 键位路由收敛在本类 handleKey（scroll-pager 范式：'close'|'handled'），
- * 装配方（TuiApp）只做 activate/deactivate/rerender 与 commit 结果分流。
- * 两种确认模式：
- * - backfill（Ctrl+P，缺省）：Enter 回填 `/name ` 到输入框，用户续写参数。
- * - execute（Tab 空输入框打开，#31 参考 Claude Code）：Enter 直接执行 `/name`
- *   无参语义（/model /theme /session 无参即打开对应选择器），省去输入命令一步。
- */
 import type { SlashCommand } from './commands/registry.js';
 import type { OverlayKeyResult } from './engine/overlay-engine.js';
-import type { RivetTheme } from './theme.js';
+import { type RivetTheme } from './theme.js';
 /** 面板条目：命令名（不含 `/` 前缀）+ 描述 + 可选参数提示 + 分组名。 */
 export interface PaletteEntry {
     name: string;
@@ -21,6 +8,8 @@ export interface PaletteEntry {
     argsHint?: string;
     /** 分组名（浏览可发现性）；缺省归「其他」。 */
     group?: string;
+    /** 已绑定的操作键，优先于右栏分类展示。 */
+    shortcut?: string;
 }
 /** 分组渲染顺序（稳定排序；表外组名追加到尾部）。 */
 export declare const PALETTE_GROUP_ORDER: readonly string[];
@@ -71,7 +60,7 @@ export declare function filterPalette(entries: readonly PaletteEntry[], query: s
  * @param entries - 全部条目。
  * @returns 过滤后条目。
  */
-export declare function paletteVisibleEntries(state: PaletteState, entries: readonly PaletteEntry[]): PaletteEntry[];
+export declare function paletteVisibleEntries(state: PaletteState, entries: readonly PaletteEntry[], star?: boolean): PaletteEntry[];
 /**
  * 折叠一个事件进入面板状态（纯函数）：open 重置查询与选中、type 追加字符并
  * 归零选中、move 在 [0, count-1] 内夹紧移动。
@@ -86,6 +75,10 @@ export declare function applyPaletteEvent(state: PaletteState, event: PaletteEve
  * @returns 回填到输入框的文本。
  */
 export declare function paletteCommitText(entry: PaletteEntry): string;
+interface PaletteLayout {
+    execute?: boolean;
+    header?: readonly string[];
+}
 /**
  * overlay 渲染：头 + 条目（选中 ▶ 高亮、宽度截断）+ 底部键位提示；滚动窗口跟随选中。
  * @param state - 面板状态。
@@ -95,7 +88,7 @@ export declare function paletteCommitText(entry: PaletteEntry): string;
  * @param theme - 主题（取语义色）。
  * @returns 渲染行数组（含 ANSI）。
  */
-export declare function renderCommandPalette(state: PaletteState, entries: readonly PaletteEntry[], width: number, height: number, theme: RivetTheme): string[];
+export declare function renderCommandPalette(state: PaletteState, entries: readonly PaletteEntry[], width: number, height: number, theme: RivetTheme, layout?: PaletteLayout): string[];
 /** CommandPalette 构造选项（读取函数均动态现取）。 */
 export interface CommandPaletteOptions {
     /** 命令列表读取函数（动态，插件扩展后新命令可见）。 */
@@ -104,6 +97,8 @@ export interface CommandPaletteOptions {
     getSkills?: () => readonly PaletteEntry[];
     /** 主题读取函数（动态，切主题后 overlay 立即生效）。 */
     getTheme: () => RivetTheme;
+    /** 工作区顶栏，与首页共用同一投影。 */
+    getHeader?: (width: number) => string[];
 }
 /** Ctrl+P 面板控制器：open/toggle/type/move/commit，实现 OverlayRenderer 契约。 */
 export declare class CommandPalette {
@@ -111,6 +106,7 @@ export declare class CommandPalette {
     private readonly getCommands;
     private readonly getSkills;
     private readonly getTheme;
+    private readonly getHeader;
     /** 确认模式：true = execute（Enter 直接执行 `/name`）；false = backfill（回填 `/name `）。 */
     private executeMode;
     /** Enter commit 结果暂存（handleKey 路径；装配方 takeCommit 取走后清空）。 */
@@ -167,7 +163,7 @@ export declare class CommandPalette {
      * 键位路由（scroll-pager 范式收敛；装配方只做 deactivate/rerender 与
      * takeCommit 分流）：Esc/Ctrl+C → close（不提交、不回填输入行——真机 A6
      * 修复语义）；Enter → commit 暂存 + close；↑/↓ 移动选中；其余可打印字符
-     * 进查询。Backspace 维持吞掉不删（装配方历史路由语义——query 只增不减）。
+     * 进查询。星鲸布局允许用 Backspace 逐字修改查询。
      * @param name - 按键名。
      * @param char - 可打印字符（控制键为 ''）。
      * @returns close = 请求关闭；handled = 已消费。
@@ -191,3 +187,4 @@ export declare class CommandPalette {
      */
     render(width: number, height: number): string[];
 }
+export {};

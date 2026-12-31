@@ -24,6 +24,10 @@ export declare function fileDiffStats(diffs: readonly FileDiff[]): {
 };
 /** renderFileDiff 的渲染选项。 */
 export interface RenderFileDiffOptions {
+    /** 审批预览的内容区宽度，不含外侧留白。 */
+    columns?: number;
+    /** 调用有明确的原文件起点时才展示行号，绝不猜测。 */
+    startLine?: number;
     /** 正文行数上限（超限头尾对半 + 隐藏行标记）；缺省不设限。 */
     maxLines?: number;
 }
@@ -39,6 +43,8 @@ export interface RenderFileDiffOptions {
 export declare function renderFileDiff(diff: FileDiff, options: RenderFileDiffOptions, theme: RivetTheme): string[];
 /** formatToolViewCard 的渲染输入：一次已结算工具调用 + 可选渲染意图。 */
 export interface FormatToolViewCardInput {
+    /** 终端全宽，已结算工具行自行留出滚动区两侧边距。 */
+    columns?: number;
     /** 工具名（模型原样产出）。 */
     toolName: string;
     /** 原始参数 JSON 字符串（标题启发式与 generic 回落用）。 */
