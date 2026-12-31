@@ -38,6 +38,10 @@ monorepo 工作区：`pnpm exec tsc -b packages/tui/tui`、`pnpm vitest run pack
 vision-ask 的附件引用均为 type-only：行为测试可在任一解析 dsh-llm/dsh-tools 的
 工作区运行（`vitest run vision-ask/tests/`）；类型面在公开版环境复核。
 
+依赖更新由 `.github/dependabot.yml` 治理：`@deepseek-ai/*` 被 ignore——宿主线只走手工升级
+流程（同步 `HOST_PIN` / `host-matrix` / 文档，见 `tests/bundle-contract.spec.ts`）；semver-major
+不自动开 PR；weekly 更新按 dev-tooling / runtime-deps 两个组各开一条 PR，合并前走 `ci.yml` 门禁。
+
 ## 构建
 
 ```sh
