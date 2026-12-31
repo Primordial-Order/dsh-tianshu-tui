@@ -59,7 +59,9 @@ pnpm dlx @deepseek-ai/dsh@0.4.0-rc.2 plugin --profile tui add @huiliyi37/dsh-tia
 pnpm dlx @deepseek-ai/dsh@0.4.0-rc.2 --profile tui
 ```
 
-Follow the first-run guide or type `/key` to configure your model API key. Seeing the pixel whale and **dsh-tianshu-tui** welcome screen confirms setup; quit anytime with `Ctrl+Q` or `/exit`.
+The default **TIANSHU · 天枢** welcome screen (`star`) features a purple whale. In a 116×30 color terminal, it shows a pixel-art title and two columns of shortcuts. At 80×24, it shows a smaller whale and a single column of shortcuts. Smaller windows and terminals without color use a text-only layout. Your saved welcome style and theme still apply.
+
+Type `/key` to configure your model API key. Press `Ctrl+P` to open the command palette. To quit, press `Ctrl+Q` or type `/exit`.
 
 <details>
 <summary><strong>Requirements, Host Compatibility Gate (engines.dsh), and Troubleshooting</strong></summary>
@@ -126,6 +128,7 @@ See the [Architecture Guide](docs/architecture.en.md) and [ADAPTER.md](ADAPTER.m
 | `/preset` | Inspect or switch official `standard` / `code` (PTC) / `minimal` / `cordis` presets |
 | `/status` · `/todos` · `/tasks` · `/subagents` | Inspect goals, sticky todo cards, background jobs, and subagent delegation trees |
 | `/theme` · `/density` · `/info` | Live-switch 16 themes, compact tool cards, and footer telemetry density |
+| `/welcome` | Show the current welcome style. Choose `/welcome star` (default purple whale), `/welcome blue` (blue whale), or `/welcome retro` (classic little whale). The change takes effect on the next launch. |
 | `/key` · `/doctor` · `/lsp` · `/mcp` | Configure provider API keys, run terminal diagnostics, inspect LSP & MCP tools |
 | `/scroll` · `/compact` · `/export` | Search full transcript history, compact context, or export Markdown |
 

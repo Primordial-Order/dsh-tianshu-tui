@@ -60,7 +60,9 @@ pnpm dlx @deepseek-ai/dsh@0.4.0-rc.2 plugin --profile tui add @huiliyi37/dsh-tia
 pnpm dlx @deepseek-ai/dsh@0.4.0-rc.2 --profile tui
 ```
 
-首次启动可按引导或输入 `/key` 配置模型 API Key。看到像素鲸鱼与 **dsh-tianshu-tui** 欢迎页即装配完成；按 `Ctrl+Q` 或输入 `/exit` 退出。
+首次启动默认显示 **TIANSHU · 天枢** 紫鲸欢迎页（`star`）。彩色终端在 116×30 下显示像素标题与双列快捷键，在 80×24 下显示小紫鲸与单列快捷键。更小的窗口或无色终端会显示文字版。已保存的欢迎页风格和主题继续生效。
+
+输入 `/key` 配置模型 API Key，按 `Ctrl+P` 打开命令面板，按 `Ctrl+Q` 或输入 `/exit` 退出。
 
 <details>
 <summary><strong>环境要求、版本兼容门（engines.dsh）与排障提示</strong></summary>
@@ -127,6 +129,7 @@ pnpm dlx @deepseek-ai/dsh@0.4.0-rc.2 --profile tui
 | `/preset` | 查看或切换 `standard` / `code` (PTC) / `minimal` / `cordis` 官方预设 |
 | `/status` · `/todos` · `/tasks` · `/subagents` | 查看全局目标、待办卡片、后台任务与子代理委派树 |
 | `/theme` · `/density` · `/info` | 实时切换 16 套主题、紧凑工具卡与底栏信息密度 |
+| `/welcome` | 查看当前欢迎页风格。输入 `/welcome star`（默认紫鲸）、`/welcome blue`（蓝鲸）或 `/welcome retro`（复古小鲸鱼）切换，下次启动生效 |
 | `/key` · `/doctor` · `/lsp` · `/mcp` | 配置供应商 API Key、运行终端环境诊断、查看 LSP 诊断与 MCP 工具 |
 | `/scroll` · `/compact` · `/export` | 全屏检索完整转录、压缩会话上下文，或导出 Markdown |
 

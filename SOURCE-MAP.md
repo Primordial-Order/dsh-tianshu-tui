@@ -83,7 +83,7 @@
 | src/external-editor.ts | external-editor.ts | modified |
 | src/fluency-hook.ts | fluency-hook.ts | modified |
 | src/format/activity-labels.ts | format/activity-labels.ts | modified |
-| src/format/approval-card.ts | — | new（审批卡：圆角轨 + diff 体 + y/n/a/esc 键位，纯渲染） |
+| src/format/approval-card.ts | — | new（审批卡：工具名、变更预览、分组决策键与紧凑降级） |
 | src/format/btw-panel.ts | — | new |
 | src/format/chrome-colors.ts | — | new（输入轨/footer 雾蓝 chrome token，对齐 dsh-cc-tui Gentle Mist Blue） |
 | src/format/collapsed-bash.ts | format/collapsed-bash.ts | modified |
@@ -92,7 +92,7 @@
 | src/format/doctor-report.ts | — | new |
 | src/format/error-recovery.ts | — | new（agent 错误 → 恢复指引尾注：401/超长/超时模式识别表 + 警告 hint 尾随行组装，纯函数） |
 | src/format/activity-band.ts | format/activity-band.ts | ported（2026-08 回流：统一活动带——subagent/workflow/task 折叠 + 封顶渲染；纯函数层并入，live 接线待 owner 决策） |
-| src/format/bg-block.ts | format/bg-block.ts | ported（2026-08 回流：消息面底色垫宽 withBgFill/withBgFillLines；纯函数层并入，气泡接线待 owner 决策） |
+| src/format/bg-block.ts | format/bg-block.ts | modified（消息气泡和审批局部底色、静态边距） |
 | src/format/export.ts | — | new（/export 会话导出：事件日志 → Markdown 转录，纯渲染） |
 | src/format/fluency-policy.ts | fluency-policy.ts | modified（目录重排：上游根 → src/format/） |
 | src/format/glance-bar.ts | format/glance-bar.ts | modified（hideSegments 段过滤：prefs.glance.hideSegments 透传，model/stalled 永不可隐藏） |
@@ -101,7 +101,7 @@
 | src/format/hidden-lines.ts | format/hidden-lines.ts | ported |
 | src/format/history-search-overlay.ts | — | modified（两阶段输入 #55：编辑段全字符进 query（n/N 不再被劫持）、Enter 确认进跳转段 n/N/p/P 跳转；搜索栏标注「会话历史」语义） |
 | src/format/scroll-pager-overlay.ts | — | new（/scroll 分页查看器 overlay：scrollback-transcript 消费端——消息单元滚动浏览/实时搜索/n·N 跳转/g·G 首尾，键位路由收敛类内） |
-| src/format/input-frame.ts | — | new（输入轨：上下圆角横线 ╭─╮/╰─╯，左右不封，纯渲染） |
+| src/format/input-frame.ts | — | new（输入轨：紫鲸直线与内边距、发送和排队提示，保留经典圆角轨） |
 | src/format/highlight.ts | — | new（搜索命中子串高亮纯函数（A2）：ANSI 感知——转义零宽跳过不参与匹配、plain 投影位置映射原位包裹；smart-case 口径单源导出） |
 | src/format/keymap-panel.ts | — | new |
 | src/format/live-card.ts | — | new（活区共享卡片 chrome：›/⠋/✗/? 状态形 + ⎿ body + suffix 右起丢弃——工具卡/委派树/后台任务统一语言，天枢 f636eb0e 同步） |
@@ -109,7 +109,7 @@
 | src/format/memory-overlay.ts | — | new |
 | src/format/permission-diff.ts | format/permission-diff.ts | modified |
 | src/format/pricing.ts | — | new（成本估算：内置 $/MTok 定价表 + estimateCost 纯函数，$cost 段数据源） |
-| src/format/prompt-footer.ts | — | new（C4 概念稿底部 footer：模式徽标 + 快捷键提示，纯渲染） |
+| src/format/prompt-footer.ts | — | new（底部状态：模式、上下文操作、模型与可选用量指标） |
 | src/format/reasoning.ts | — | new（think 推理两态渲染：live shimmer 头行 + 尾巴、结算全文块，纯渲染） |
 | src/format/rewind-overlay.ts | — | new |
 | src/format/separator.ts | separator.ts | modified（目录重排：上游根 → src/format/） |
@@ -185,9 +185,9 @@ Apache-2.0）；`service.ts`（LspService 封装）、`tools.ts`（三个模型�
 | src/theme-custom.ts | theme-custom.ts | modified（自定义主题根路径重指到本包 home；exportCurrentTheme：当前主题导出为自定义模板 + 就地注册） |
 | src/theme-detect.ts | theme-detect.ts | modified（pause 对称恢复：仅在进入时为暂停态才 `pause()`） |
 | src/theme-palettes.ts | theme-palettes.ts | modified |
-| src/format/top-bar.ts | — | new（C4 概念稿顶部栏：cwd + 分支 + 模型，纯渲染） |
+| src/format/top-bar.ts | — | new（顶栏：插件名与版本、当前目录和分支，经典布局保留模型段） |
 | src/theme-contrast.ts | — | new（自定义主题对比度校验：WCAG 相对亮度/对比比；对声明背景名义值 <3.0 警告 fail-open，loadCustomThemes 接线） |
-| src/theme.ts | theme.ts | ported |
+| src/theme.ts | theme.ts | modified（紫鲸自动暗色调色板与自选主题、低色深兼容） |
 | src/tool-status.ts | tool-status.ts | modified |
 | src/truncation-marker.ts | truncation-marker.ts | ported |
 | src/turn-summary.ts | turn-summary.ts | modified（上游单文件拆为模型+渲染，此为模型半；渲染半见 src/format/turn-summary.ts） |
@@ -199,6 +199,8 @@ Apache-2.0）；`service.ts`（LspService 封装）、`tools.ts`（三个模型�
 | src/ui/row-chunk.ts | — | new（渲染行定长切片：commitRows 分块重放的边界逻辑独立成纯函数，off-by-one 可单测而无需 TUI 装配） |
 | src/ui/startup-pickers.ts | — | new（/model /theme /effort 选择器：Enter 本会话、S 写启动默认，自 app.ts 抽出保棘轮） |
 | src/ui/live-composition.ts | — | new（renderLive 快照组装：状态行格式化/workflow 视图 fold/委派切片三处派生收口为纯函数，自 app.ts 抽出保棘轮） |
+| src/ui/prompt.ts | — | new（组装输入轨、光标与底部状态，审批反馈与正常输入共享视窗预算） |
+| src/ui/star-viewport.ts | — | new（紫鲸首屏的响应式布局、首次提交时收起欢迎区、会话底部留白） |
 | src/ui/key-dialog.ts | ui/key-dialog.ts | ported（2026-08 回流：供应商 API Key 掩码输入对话框状态机） |
 | src/ui/key-flow.ts | — | new（装配提取层：上游 TuiApp 的 openKeyDialog 系列提取，棘轮对冲；key-wizard/key-dialog 之上） |
 | src/ui/key-wizard.ts | ui/key-wizard.ts | ported（2026-08 回流：/key 供应商选择纯函数层） |
