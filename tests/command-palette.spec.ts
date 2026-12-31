@@ -17,7 +17,9 @@ import {
   type SlashCommand,
   type SlashCommandCategory,
 } from '../src/commands/registry.js'
-import type { RivetTheme } from '../src/theme.js'
+import { STAR_COLORS, type RivetTheme } from '../src/theme.js'
+import { bg, isColorSuppressed, setColorSuppressed } from '../src/engine/ansi.js'
+import { displayWidth } from '../src/width.js'
 import {
   CommandPalette,
   applyPaletteEvent,
@@ -62,6 +64,7 @@ const SAMPLE: readonly SlashCommand[] = [
 ]
 
 const THEME = fakeTheme()
+const STAR = { ...THEME, star: true, surface: STAR_COLORS.bg }
 
 describe('toPaletteEntries — 数据源投影', () => {
   it('SlashCommand → PaletteEntry（argsHint 可选，分组取 category）', () => {
@@ -279,6 +282,115 @@ describe('renderCommandPalette — overlay 渲染', () => {
     const s = applyPaletteEvent(emptyPaletteState(), { type: 'move', delta: 39, count: many.length })
     const lines = plain(renderCommandPalette(s, many, 80, 10, THEME))
     expect(lines.some(l => l.includes('▶ /cmd39'))).toBe(true)
+  })
+})
+
+describe('星鲸命令面板', () => {
+  const commands = [
+    cmd('session', '管理当前工作区的会话', 'new|list|switch <id>', '会话'),
+    cmd('preset', '选择 Agent 预设', '[id]', '配置'),
+  ]
+
+  it('116×30 网格使用顶栏、可见查询与对齐的三列，焦点和提交顺序一致', () => {
+    const palette = new CommandPalette({
+      getCommands: () => commands, getTheme: () => STAR,
+      getHeader: width => ['', `工作区 ${width}`, ''],
+    })
+    palette.open()
+    expect(palette.entries.map(e => e.name)).toEqual(['session', 'preset'])
+    palette.type('se')
+    const frame = palette.render(116, 30)
+    const lines = plain(frame)
+    expect(lines[1]).toContain('工作区 116')
+    expect(lines[5]).toContain('命令面板')
+    expect(lines[5]?.trimEnd().endsWith('Ctrl+P')).toBe(true)
+    expect(lines[7]).toMatch(/\/ se[█|]/)
+    expect(lines[9]).toContain('匹配命令')
+    expect(lines[11]?.indexOf('/session')).toBe(19)
+    expect(lines[11]?.indexOf('管理当前工作区的会话')).toBe(46)
+    expect(lines[13]).toMatch(/\/session new +新建会话 +Ctrl\+N/)
+    expect(lines[15]).toMatch(/\/session list +查看会话列表 +会话/)
+    expect(lines[17]).toMatch(/\/preset +选择 Agent 预设 +配置/)
+    expect(lines[22]).toMatch(/Enter +回填 +Esc +关闭/)
+    if (!isColorSuppressed()) {
+      expect(frame).toHaveLength(30)
+      expect(frame.every(l => l.startsWith(bg(STAR_COLORS.bg)) && displayWidth(l) === 116)).toBe(true)
+      expect(frame[7]).toContain(bg(STAR_COLORS.input))
+      expect(frame[11]).toContain(bg(STAR_COLORS.chip))
+      expect(frame[13]).not.toContain(bg(STAR_COLORS.chip))
+    }
+    expect(palette.handleKey('down', '')).toBe('handled')
+    expect(plain(palette.render(116, 30))[13]).toMatch(/[❯>] +\/session new/)
+    expect(palette.handleKey('return', '')).toBe('close')
+    expect(palette.takeCommit()).toMatchObject({ text: '/session new ', execute: false })
+  })
+
+  it('Tab 模式保留执行语义，查询可带 /，退格按完整字符删除并更新选中项', () => {
+    const palette = new CommandPalette({ getCommands: () => commands, getTheme: () => STAR })
+    palette.open(true)
+    palette.type('/session list🔍')
+    expect(plain(palette.render(80, 20)).join('')).toContain('无匹配')
+    palette.handleKey('backspace', '')
+    expect(palette.query).toBe('/session list')
+    const text = plain(palette.render(80, 20)).join('\n')
+    expect(text).toContain('/ session list')
+    expect(text).toMatch(/Enter +执行/)
+    expect(palette.handleKey('return', '')).toBe('close')
+    expect(palette.takeCommit()).toMatchObject({ text: '/session list', execute: true })
+  })
+
+  it('未声明子命令时不生成操作，外部描述不跨行，技能即时可见', () => {
+    const palette = new CommandPalette({
+      getCommands: () => [cmd('session', '外部\n会话\x1b[2J', undefined, '会话')],
+      getSkills: () => [{ name: 'search-files', description: '查找文件', group: '技能' }],
+      getTheme: () => ({ ...THEME, star: true }),
+    })
+    palette.open()
+    palette.type('se')
+    expect(palette.entries.map(e => e.name)).toEqual(['session', 'search-files'])
+    const frame = palette.render(80, 20)
+    expect(frame.every(line => !line.includes('\n') && !line.includes('\x1b[2J'))).toBe(true)
+    expect(frame.join('')).not.toMatch(/\x1b\[48;/)
+    expect(plain(frame).join('')).toContain('外部 会话')
+    expect(plain(frame).join('')).toMatch(/\/search-files +查找文件 +技能/)
+    palette.move(1)
+    expect(palette.commit()?.entry.name).toBe('search-files')
+  })
+
+  it('长说明留出省略号宽度，短说明不受影响，右栏仍然对齐', () => {
+    const frame = plain(renderCommandPalette(emptyPaletteState(), [
+      { name: 'long', description: '配置选项'.repeat(20), group: '配置' },
+      { name: 'short', description: '快捷操作', group: '配置' },
+    ], 76, 20, STAR))
+    const long = frame.find(line => line.includes('/long'))!
+    const short = frame.find(line => line.includes('/short'))!
+    expect(long).toMatch(/(?:…|\.\.\.) +配置\s*$/u)
+    expect(short).toMatch(/快捷操作 +配置\s*$/u)
+    expect(displayWidth(long.trimEnd())).toBe(displayWidth(short.trimEnd()))
+  })
+
+  it('无色时搜索和焦点仍可识别，小窗口随选中项滚动并严格遵守行列预算', () => {
+    const before = isColorSuppressed()
+    setColorSuppressed(true)
+    try {
+      const items = Array.from({ length: 50 }, (_, i) => cmd('中文' + i, '包含宽字符 🎉 与很长的中文描述'))
+      const palette = new CommandPalette({ getCommands: () => items, getTheme: () => STAR })
+      palette.open()
+      palette.type('中文')
+      palette.move(99)
+      for (const width of [0, 1, 8, 24, 32, 56, 80, 116]) {
+        for (const height of [0, 1, 2, 3, 4, 10, 13, 14, 22, 23, 30]) {
+          const frame = palette.render(width, height)
+          expect(frame.length).toBeLessThanOrEqual(height)
+          expect(frame.every(line => displayWidth(line) <= width && !line.includes('\x1b'))).toBe(true)
+          if (width >= 24 && height >= 1) expect(frame.join('\n')).toMatch(/[❯>] +\/中文49/)
+        }
+      }
+      palette.type('长'.repeat(80) + '尾')
+      expect(palette.render(16, 6).join('')).toMatch(/尾[█|]/)
+    } finally {
+      setColorSuppressed(before)
+    }
   })
 })
 

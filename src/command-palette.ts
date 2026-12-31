@@ -11,11 +11,13 @@
  * - execute（Tab 空输入框打开，#31 参考 Claude Code）：Enter 直接执行 `/name`
  *   无参语义（/model /theme /session 无参即打开对应选择器），省去输入命令一步。
  */
+import { stripVTControlCharacters } from 'node:util'
 import type { SlashCommand } from './commands/registry.js'
-import { color } from './engine/ansi.js'
+import { color, isColorSuppressed, paintBackground } from './engine/ansi.js'
 import type { OverlayKeyResult } from './engine/overlay-engine.js'
-import type { RivetTheme } from './theme.js'
-import { displayWidth } from './width.js'
+import { useAsciiGlyphs } from './term-caps.js'
+import { STAR_COLORS, type RivetTheme } from './theme.js'
+import { displayWidth, truncateToDisplayWidth } from './width.js'
 
 /** 面板条目：命令名（不含 `/` 前缀）+ 描述 + 可选参数提示 + 分组名。 */
 export interface PaletteEntry {
@@ -24,6 +26,8 @@ export interface PaletteEntry {
   argsHint?: string
   /** 分组名（浏览可发现性）；缺省归「其他」。 */
   group?: string
+  /** 已绑定的操作键，优先于右栏分类展示。 */
+  shortcut?: string
 }
 
 /** 分组渲染顺序（稳定排序；表外组名追加到尾部）。 */
@@ -104,8 +108,25 @@ export function filterPalette(entries: readonly PaletteEntry[], query: string): 
  * @param entries - 全部条目。
  * @returns 过滤后条目。
  */
-export function paletteVisibleEntries(state: PaletteState, entries: readonly PaletteEntry[]): PaletteEntry[] {
-  return filterPalette(entries, state.query)
+export function paletteVisibleEntries(state: PaletteState, entries: readonly PaletteEntry[], star = false): PaletteEntry[] {
+  if (!star) return filterPalette(entries, state.query)
+  const query = searchText(state.query)
+  if (!query.trim()) return [...entries]
+  // 搜索时展开已注册的无参会话操作。浏览时仍保持原注册顺序，↑↓ 和 Enter
+  // 始终使用渲染时的同一条目序列。switch 需要会话 ID，不做直接执行项。
+  const options = entries.flatMap(entry => {
+    if (entry.name !== 'session' || entry.group !== '会话') return [entry]
+    const args = entry.argsHint?.split(' ')[0]?.split('|') ?? []
+    const rows = [entry]
+    if (args.includes('new')) rows.push({ name: 'session new', description: '新建会话', group: '会话', shortcut: 'Ctrl+N' })
+    if (args.includes('list')) rows.push({ name: 'session list', description: '查看会话列表', group: '会话' })
+    return rows
+  })
+  return filterPalette(options, query)
+}
+
+function searchText(text: string): string {
+  return text.replace(/^\//, '')
 }
 
 /**
@@ -124,7 +145,7 @@ export function applyPaletteEvent(state: PaletteState, event: PaletteEvent): Pal
     case 'type':
       return { ...state, query: state.query + event.char, selected: 0 }
     case 'backspace':
-      return { ...state, query: state.query.slice(0, -1) }
+      return { ...state, query: [...state.query].slice(0, -1).join(''), selected: 0 }
     case 'move': {
       // count = 过滤后可见条目数（调用方计算；0 → 无项可选中，selected 归 0）
       const maxIndex = Math.max(0, event.count - 1)
@@ -143,6 +164,11 @@ export function paletteCommitText(entry: PaletteEntry): string {
   return `/${entry.name} `
 }
 
+interface PaletteLayout {
+  execute?: boolean
+  header?: readonly string[]
+}
+
 /**
  * overlay 渲染：头 + 条目（选中 ▶ 高亮、宽度截断）+ 底部键位提示；滚动窗口跟随选中。
  * @param state - 面板状态。
@@ -158,7 +184,9 @@ export function renderCommandPalette(
   width: number,
   height: number,
   theme: RivetTheme,
+  layout: PaletteLayout = {},
 ): string[] {
+  if (theme.star) return renderStarPalette(state, entries, width, height, theme, layout)
   const visible = filterPalette(entries, state.query)
   const lines: string[] = [color('命令面板', theme.brandColor, { bold: true })]
   if (visible.length === 0) {
@@ -217,6 +245,125 @@ function truncate(text: string, width: number): string {
   return out
 }
 
+/** 注册表和技能描述可能含换行或终端转义，单个匹配项只能占一个逻辑行。 */
+function plainCell(text: string): string {
+  return stripVTControlCharacters(text).replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ')
+}
+
+function pad(text: string, columns: number): string {
+  const shown = truncateToDisplayWidth(text, columns)
+  return shown + ' '.repeat(Math.max(0, columns - displayWidth(shown)))
+}
+
+/** 搜索框末尾始终保留光标与最近输入的字符。 */
+function queryTail(query: string, columns: number): string {
+  if (columns <= 0) return ''
+  if (displayWidth(query) <= columns) return query
+  const reversed = [...query].reverse().join('')
+  return [...truncateToDisplayWidth(reversed, columns)].reverse().join('')
+}
+
+/** 星鲸面板中心宽 86 列。短屏收回留白、标题和辅助信息，优先展示当前选中项。 */
+function renderStarPalette(
+  state: PaletteState, entries: readonly PaletteEntry[], width: number, height: number,
+  theme: RivetTheme, layout: PaletteLayout,
+): string[] {
+  if (width <= 0 || height <= 0) return []
+  const ascii = useAsciiGlyphs()
+  const arrow = ascii ? '>' : '❯'
+  const visible = paletteVisibleEntries(state, entries, true)
+  const selected = Math.max(0, Math.min(state.selected, visible.length - 1))
+  const panel = Math.min(86, width >= 40 ? width - 4 : width)
+  const indent = ' '.repeat(Math.floor((width - panel) / 2))
+  const spacious = height >= 23
+  const lines = height >= 14 ? [...(layout.header ?? [])].slice(0, 3) : []
+  const noColor = isColorSuppressed()
+  const surface = noColor ? undefined : theme.surface
+  const colors = surface ? STAR_COLORS : {
+    fg: theme.primary, text: theme.secondary, muted: theme.muted, key: theme.brandColor,
+    accent: theme.brandColor, bar: theme.dim, input: undefined, chip: undefined,
+  }
+  const add = (line: string, background?: string): void => {
+    const content = background ? paintBackground(pad(line, panel), background) : truncateToDisplayWidth(line, panel)
+    lines.push(indent + content)
+  }
+  const key = (s: string) => color(s, colors.key, { bold: true })
+  const muted = (s: string) => color(s, colors.muted)
+  const accent = (s: string) => color(s, colors.accent, { bold: true })
+  const query = plainCell(searchText(state.query))
+  if (spacious) lines.push('', '')
+  if (height >= 4) {
+    const title = accent(arrow + '  ') + color('命令面板', colors.fg, { bold: true })
+    const shortcut = layout.execute ? 'Tab' : 'Ctrl+P'
+    add(panel >= displayWidth(title) + shortcut.length + 2
+      ? pad(title, panel - shortcut.length) + muted(shortcut) : title)
+    if (spacious) lines.push('')
+  }
+  if (height >= 2) {
+    const prefix = panel >= 10 ? ' / ' : ''
+    const cursor = ascii ? '|' : '█'
+    const tail = queryTail(query, panel - prefix.length - displayWidth(cursor))
+    add(accent(prefix) + color(tail, colors.fg) + accent(cursor)
+      + (query === '' && panel >= 24 ? muted(' 搜索命令或描述') : ''), colors.input)
+    if (spacious) lines.push('')
+  }
+  if (height >= 10) {
+    add(muted(query.trim() ? '匹配命令' : '全部命令'))
+    if (spacious) lines.push('')
+  }
+
+  const footerRows = spacious ? 5 : height >= 3 ? 1 : 0
+  const step = spacious ? 2 : 1
+  const limit = Math.max(1, Math.ceil((height - lines.length - footerRows) / step))
+  const start = Math.max(0, Math.min(selected - Math.floor(limit / 2), visible.length - limit))
+  const rows = visible.slice(start, start + limit)
+  if (rows.length === 0) add(muted('无匹配命令'))
+  // 普通终端按「命令 / 说明 / 分类或快捷键」三列排版，窄屏逐级隐藏右栏和说明。
+  const left = panel >= 30 ? 4 : 2
+  const nameWidth = panel >= 30 ? Math.min(27, Math.max(16, Math.floor(panel / 3))) : panel - left
+  const metaWidth = panel >= 56 ? 12 : 0
+  const descWidth = Math.max(0, panel - left - nameWidth - metaWidth)
+  for (const [i, entry] of rows.entries()) {
+    if (spacious && i > 0) lines.push('')
+    const active = start + i === selected
+    const marker = active ? accent((left === 4 ? ' ' : '') + arrow) : ''
+    const label = truncateToDisplayWidth('/' + plainCell(entry.name), nameWidth - (descWidth ? 2 : 0))
+    let text = pad(marker, left)
+      + color(pad(label, nameWidth), active ? colors.fg : colors.key, { bold: true })
+    if (descWidth) {
+      const description = plainCell(entry.description || entry.argsHint || '')
+      const suffix = ascii ? '...' : '…'
+      const summary = displayWidth(description) <= descWidth ? description
+        : truncateToDisplayWidth(description, descWidth - displayWidth(suffix)).trimEnd() + suffix
+      text += color(pad(summary, descWidth), active ? colors.fg : colors.text)
+    }
+    if (metaWidth) {
+      const meta = truncateToDisplayWidth(plainCell(entry.shortcut ?? entry.group ?? PALETTE_FALLBACK_GROUP), metaWidth - 4)
+      text += ' '.repeat(metaWidth - displayWidth(meta) - 2) + color(meta, active ? colors.key : colors.muted) + '  '
+    }
+    add(text, active ? colors.chip : undefined)
+  }
+  if (spacious) {
+    lines.push('', '')
+    const rule = ascii ? '-' : '─'
+    add(color(rule.repeat(Math.floor(panel / displayWidth(rule))), colors.bar))
+    lines.push('')
+  }
+  if (height >= 3) {
+    const verb = layout.execute ? '执行' : '回填'
+    const actions = [[ascii ? 'Up Down' : '↑ ↓', '选择'], ['Enter', verb], ['Esc', '关闭']] as const
+    const hints = actions.map(([k, label]) => key(k) + muted('  ' + label))
+    const full = hints.join('      ')
+    const compact = hints.join('  ')
+    add(displayWidth(full) <= panel ? full : displayWidth(compact) <= panel ? compact : muted(`Enter ${verb}  Esc`))
+  }
+  if (surface) {
+    while (lines.length < height) lines.push('')
+    return lines.map(line => paintBackground(pad(line, width), surface))
+  }
+  return lines.map(line => truncateToDisplayWidth(noColor ? stripVTControlCharacters(line) : line, width))
+}
+
 /** CommandPalette 构造选项（读取函数均动态现取）。 */
 export interface CommandPaletteOptions {
   /** 命令列表读取函数（动态，插件扩展后新命令可见）。 */
@@ -225,6 +372,8 @@ export interface CommandPaletteOptions {
   getSkills?: () => readonly PaletteEntry[]
   /** 主题读取函数（动态，切主题后 overlay 立即生效）。 */
   getTheme: () => RivetTheme
+  /** 工作区顶栏，与首页共用同一投影。 */
+  getHeader?: (width: number) => string[]
 }
 
 /** Ctrl+P 面板控制器：open/toggle/type/move/commit，实现 OverlayRenderer 契约。 */
@@ -233,6 +382,7 @@ export class CommandPalette {
   private readonly getCommands: () => readonly SlashCommand[]
   private readonly getSkills: (() => readonly PaletteEntry[]) | undefined
   private readonly getTheme: () => RivetTheme
+  private readonly getHeader: CommandPaletteOptions['getHeader']
   /** 确认模式：true = execute（Enter 直接执行 `/name`）；false = backfill（回填 `/name `）。 */
   private executeMode = false
   /** Enter commit 结果暂存（handleKey 路径；装配方 takeCommit 取走后清空）。 */
@@ -242,6 +392,7 @@ export class CommandPalette {
     this.getCommands = opts.getCommands
     this.getSkills = opts.getSkills
     this.getTheme = opts.getTheme
+    this.getHeader = opts.getHeader
   }
 
   /**
@@ -313,7 +464,7 @@ export class CommandPalette {
    * @returns 过滤后条目。
    */
   paletteVisible(): PaletteEntry[] {
-    return paletteVisibleEntries(this.state, this.allEntries())
+    return paletteVisibleEntries(this.state, this.allEntries(), this.getTheme().star)
   }
 
   /**
@@ -335,7 +486,7 @@ export class CommandPalette {
    * 键位路由（scroll-pager 范式收敛；装配方只做 deactivate/rerender 与
    * takeCommit 分流）：Esc/Ctrl+C → close（不提交、不回填输入行——真机 A6
    * 修复语义）；Enter → commit 暂存 + close；↑/↓ 移动选中；其余可打印字符
-   * 进查询。Backspace 维持吞掉不删（装配方历史路由语义——query 只增不减）。
+   * 进查询。星鲸布局允许用 Backspace 逐字修改查询。
    * @param name - 按键名。
    * @param char - 可打印字符（控制键为 ''）。
    * @returns close = 请求关闭；handled = 已消费。
@@ -352,6 +503,10 @@ export class CommandPalette {
     }
     if (name === 'up' || name === 'down') {
       this.move(name === 'up' ? -1 : 1)
+      return 'handled'
+    }
+    if (name === 'backspace' && this.getTheme().star) {
+      this.state = applyPaletteEvent(this.state, { type: 'backspace' })
       return 'handled'
     }
     if (char !== '') {
@@ -379,6 +534,8 @@ export class CommandPalette {
    * @returns 渲染行数组（含 ANSI）。
    */
   render(width: number, height: number): string[] {
-    return renderCommandPalette(this.state, this.allEntries(), width, height, this.getTheme())
+    const theme = this.getTheme()
+    const header = theme.star && height >= 14 ? this.getHeader?.(width) ?? [] : []
+    return renderCommandPalette(this.state, this.allEntries(), width, height, theme, { execute: this.executeMode, header })
   }
 }
