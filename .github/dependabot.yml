@@ -1,0 +1,33 @@
+# Dependabot 依赖更新治理（批次 4）。
+# - 只扫根目录：lsp/ 是历史残留（docs/plugins.md），无源码无测试，不配 updater。
+# - groups：把 weekly 版本更新分成 dev-tooling / runtime-deps 两批 PR，降低噪声。
+# - ignore @deepseek-ai/*：宿主线由人按宿主发版手工跟，HOST_PIN（tests/bundle-contract.spec.ts
+#   的 0.4.0-rc.2 精确断言）与 host-matrix 需要同步升，不能让自动 PR 撞门。
+# - ignore semver-major：大版本（如 vitest 5）走人工评估。
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Shanghai
+    open-pull-requests-limit: 3
+    labels: [dependencies]
+    commit-message:
+      prefix: chore(deps)
+      prefix-development: chore(dev-deps)
+    groups:
+      dev-tooling:
+        applies-to: version-updates
+        dependency-type: development
+        update-types: [minor, patch]
+      runtime-deps:
+        applies-to: version-updates
+        dependency-type: production
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "@deepseek-ai/*"
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
