@@ -3,6 +3,28 @@
 版本更新记录。安装与当前版本见 [README](README.md)；完整历史在此。
 `/changelog` 在 TUI 内查看（默认当前版本，`/changelog all` 全部，`/changelog N` 最近 N 版）。
 
+## [Unreleased]
+
+### 紫鲸（star）界面成为默认视口
+
+- **默认欢迎页切到紫鲸**：`prefs.ts` 新增 `DEFAULT_WELCOME_STYLE = 'star'`，`/welcome` 的缺省值与提示同步走同一常量；已保存的欢迎页风格与主题继续生效。
+- **紫鲸首屏 `StarViewport`**（`src/ui/star-viewport.ts`）：欢迎块是可收起的 live 内容——首条真实消息到来时只有顶栏随它进入滚动区，已提交的对话始终交给终端滚动（不清屏不重放），短对话用空行把输入轨推到底，首屏顶栏不污染 pager 原文。
+- **输入栏与状态栏统一组装**（`src/ui/prompt.ts`）：输入轨、光标与底部状态共用一份视窗预算；空草稿才显示发送 / 排队占位，阻塞态保留草稿，进入「拒绝并说明」或问题反馈后才重现输入轨。
+- **紫鲸配色与整行底色**：`theme.ts` 新增 `STAR_COLORS` 与 `getUiTheme`——自动主题（graphite）且 ≥256 色时启用紫鲸配色与 `#19192F` 底色，显式主题、亮色、自定义主题与 16 色轨保留原色；`ansi.ts` 新增 `paintBackground` / `paintSurface`，`CommitEngine.present` 与 `OverlayEngine.getSurface` 在写屏阶段铺底色（不影响 pager 原文）。
+- **三行顶栏**（`formatStarTopBar`）：插件名与版本、当前目录（`~` 折叠）、Git 分支；窄屏先收版本与分支再折叠目录，欢迎页与命令面板共用同一投影。
+- **响应式紫鲸欢迎页**：`STAR_TITLE_ART` 改为半块像素字（`TIANSHU` + `DeepSeek Harness` 文字副标，`scripts/generate-welcome-title.mjs` 生成管线同步）；`formatStarWelcomeHero` 重写为坐标化布局——116×30 双列快捷键、80×24 用 12 行小鲸（`whale-star.ts` 新增 `SMALL_WHALE` 与 `useSmallStarWhale` 门限），更窄 / 更矮 / 无色终端回落文字版。
+- **命令面板星鲸版式**：中心 86 列、三列「命令 / 说明 / 分类或快捷键」排版，按宽度逐级隐藏右栏与说明；搜索时展开 `/session new` 等无参会话操作，星鲸布局下 `Backspace` 可逐字修改查询，抬头复用顶栏（`getHeader`）。
+- **会话与工具卡统一布局**：`assistantLayout` 给助手消息加 `✦` 起点与悬挂缩进；用户消息加 `❯` 前缀与局部底色；工具卡标题改为动词化（读取 / 修改 / 写入 / 运行）+ 原始参数路径，行内 diff 徽标 `+N −M`、`read_file` 收起为「N 行」；审批卡重排决策键（按宽度收缩键位、始终保留取消），diff 预览带文件名、行号与增删底色，大块输出不再把审批键挤出视口；Markdown 列表保留原始序号，正文改用 `userColor`。
+- **运行包同步**：`lib/index.js` 与 `lib/types/**` 随源码重建。
+
+### 宿主 0.4.0-rc.2 钉线
+
+- **依赖钉线升到 0.4.0-rc.2**：`@deepseek-ai/dsh-*` 的 peer / dev / runtime 精确钉线由 `0.4.0-rc.1` 升到 `0.4.0-rc.2`；`engines.dsh` 与 `peerDependencies` 范围仍为 `>=0.4.0-rc.1 <0.5.0-0`（rc.2 落在范围内，宿主同线内再发 rc 无需跟版）。`package-lock.json` 重算，`tests/bundle-contract.spec.ts` 的 `HOST_PIN` 与 CI `host-matrix` 同步，`install-tui.sh` / `.ps1`、`cordis.patch.yml` 注释与文档一并更新。
+
+### 文档与脚本
+
+- README 中英双语补充默认紫鲸欢迎页与 `/welcome` 用法、`README.i18n.yaml` 配对哈希、`SOURCE-MAP.md` 多条模块描述同步；`scripts/AGENTS.md` 新增脚本目录的代理协作规则。
+
 ## [1.0.0-rc.12] - 2026-12-29
 
 ### 新版 TUI 界面全链路视觉重构与仓库主页升级
