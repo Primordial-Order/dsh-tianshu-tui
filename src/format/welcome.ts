@@ -1,17 +1,17 @@
 /**
  * 启动欢迎面（format/welcome.ts）— 纯渲染。
  *
- * blue/star 首屏为左鲸鱼 + 右品牌 / Tips / 环境；像素门禁不满足时
- * 回落紧凑单列左对齐。显式 retro 保留旧双列与居中叠放布局。输入轨
+ * star 首屏为左鲸鱼 + 右品牌 / 快捷键，blue 保留品牌 / Tips / 环境。
+ * 像素门禁不满足时回落紧凑单列。显式 retro 保留旧双列与居中叠放布局。输入轨
  * 由 format/input-frame 承担，本模块只出欢迎块。
  * 宽度守恒：任何输入下每行显示宽度 ≤ width。
  */
 import chalk from 'chalk'
-import { color } from '../engine/ansi.js'
-import type { RivetTheme } from '../theme.js'
+import { bg, color, isColorSuppressed } from '../engine/ansi.js'
+import { STAR_COLORS, type RivetTheme } from '../theme.js'
 import { ambiguousWidthMode, displayWidth, truncateToDisplayWidth, wrapToDisplayWidth } from '../width.js'
 import { WHALE_COLS } from './whale.js'
-import { STAR_WHALE_COLS } from './whale-star.js'
+import { STAR_SMALL_WHALE_COLS, STAR_WHALE_COLS, STAR_WHALE_MIN_ROWS, useSmallStarWhale } from './whale-star.js'
 import { BLUE_WHALE_COLS } from './whale-blue.js'
 import { BLUE_TITLE_ART, STAR_TITLE_ART, type StarTitleArtVariant } from './welcome-title-frames.js'
 
@@ -343,11 +343,9 @@ export function formatCompactWelcomeHero(input: Omit<FormatWelcomeHeroInput, 'wh
 export const STAR_TITLE_MAX_COLS = STAR_TITLE_ART.standard.width
 export const STAR_TITLE_MIN_COLS = STAR_TITLE_ART.mini.width
 
-/** star hero 宽屏门禁最小列数（gutter + 画 + 间隙 + 标题窄档）。 */
-export const STAR_HERO_MIN_COLS = CHROME_GUTTER + STAR_WHALE_COLS + HERO_GAP + STAR_TITLE_MIN_COLS
-
-/** star hero 静态矮屏门禁；选档另校验右栏高度 + 11 的整页预算。 */
-export const STAR_HERO_MIN_ROWS = 24
+/** 小鲸与文字标题并排的最小尺寸。更窄、更矮或无色时仅排文字。 */
+export const STAR_HERO_MIN_COLS = 80
+export const STAR_HERO_MIN_ROWS = STAR_WHALE_MIN_ROWS
 
 /** blue 生成物标题宽度常量；运行时中窄档改用 DeepSeek / Harness 文字 lockup。 */
 export const BLUE_TITLE_MAX_COLS = BLUE_TITLE_ART.wide.width
@@ -372,6 +370,8 @@ export interface FormatStarWelcomeHeroInput {
   version?: string
   /** 颜色能力等级（缺省 chalk.level）；0 不出画（艺术字/像素画无色无层次）。 */
   colorLevel?: number
+  /** 自动主题下仅 star 欢迎块使用原画配色；显式主题保留其配色与底色。 */
+  useStarPalette?: boolean
 }
 
 /** formatBlueWelcomeHero 的渲染输入（与 star 同形）。 */
@@ -386,7 +386,7 @@ const BLUE_TEXT_TITLE_ART: StarTitleArtVariant = {
 /** 顶栏、间距、输入轨等非 hero 行预算。 */
 const PIXEL_HERO_PAGE_CHROME_ROWS = 11
 
-/** 像素画 hero 规格：画宽 + 标题档位 + 门禁（star/blue 共用布局）。 */
+/** blue 像素画 hero 规格：画宽 + 标题档位 + 门禁。 */
 interface PixelHeroSpec {
   /** 像素画文本列数（居中缩进计算基准）。 */
   readonly whaleCols: number
@@ -401,7 +401,7 @@ interface PixelHeroSpec {
 }
 
 /**
- * 像素画欢迎英雄区（star/blue 共用布局）：左鲸鱼 + 右标题块
+ * blue 像素画欢迎英雄区：左鲸鱼 + 右标题块
  * （主标 / 副标 / @tianshu·版本 / Tips / 环境行）zip。左栏相对右栏
  * 以品牌块为锚垂直居中。标题按当前宽度模式的逐行 displayWidth 与
  * 「右栏高度 + 11 ≤ rows」宽→窄选首个合适档；无合适档返回空数组，
@@ -468,25 +468,113 @@ function formatPixelWelcomeHero(input: FormatStarWelcomeHeroInput, theme: RivetT
   return out
 }
 
-/**
- * star 模式欢迎英雄区：左抱星鲸鱼（紫）+ 右艺术字标题块（DeepSeek» /
- * < Harness > / @tianshu·版本 / Tips / 环境行）zip。布局/降级矩阵见
- * formatPixelWelcomeHero；门禁常量 STAR_HERO_MIN_COLS / STAR_HERO_MIN_ROWS。
- * @param input - 终端尺寸、鲸鱼行、环境检查、tips 项。
- * @param theme - 当前主题（标题 brandColor BOLD、副标 secondary、标识/环境 muted）。
- * @returns ANSI 行数组；降级时空数组。
- */
+// 三行顶栏与六行输入、状态区之外的空间由欢迎块独占。
+const STAR_CHROME_ROWS = 9
+const STAR_ACTIONS = [
+  ['Ctrl+N', '新会话', '新建会话'],
+  ['Ctrl+S', '恢复会话', '恢复最近会话'],
+  ['Ctrl+P', '命令面板', '打开命令面板'],
+  ['Ctrl+.', '快捷键', '查看快捷键'],
+] as const
+const STAR_KEY_GUIDE = '/key 配置 DEEPSEEK_API_KEY'
+
+/** 无色、超窄、矮屏走单列，优先保留品牌和配置入口。 */
+function starTextRows(input: FormatStarWelcomeHeroInput, height: number): string[] {
+  const pad = input.width >= 36 ? '   ' : ''
+  const room = input.width - pad.length
+  const title = `${STAR_TITLE_ART.mini.title[0]}  天枢 / ${STAR_TITLE_ART.mini.subtitle[0]}`
+  const rows = wrapToDisplayWidth(title, room)
+  if (!input.env.hasApiKey) rows.push(...wrapToDisplayWidth(STAR_KEY_GUIDE, room))
+  if (height > rows.length + STAR_ACTIONS.length) rows.push('')
+  for (const [key, label] of STAR_ACTIONS) rows.push(truncateTo(`${key}  ${label}`, room))
+  const start = Math.max(0, Math.floor((height - rows.length) / 2))
+  return Array.from({ length: height }, (_, i) => {
+    const row = rows[i - start]
+    return row ? pad + truncateToDisplayWidth(row, room) : ''
+  })
+}
+
+/** star 欢迎块。116×30 为双列快捷键，80×24 使用小鲸和单列快捷键。
+ * 只负责前景和局部色块，整行底色由 CommitEngine 统一恢复。 */
 export function formatStarWelcomeHero(input: FormatStarWelcomeHeroInput, theme: RivetTheme): string[] {
-  return formatPixelWelcomeHero(input, theme, {
-    whaleCols: STAR_WHALE_COLS,
-    artTiers: [STAR_TITLE_ART.standard, STAR_TITLE_ART.mini],
-    minCols: STAR_HERO_MIN_COLS,
-    minRows: STAR_HERO_MIN_ROWS,
+  const { width, rows, whale } = input
+  const height = rows - STAR_CHROME_ROWS
+  if (width <= 0 || height <= 0) return []
+  const level = input.colorLevel ?? chalk.level
+  if (width < STAR_HERO_MIN_COLS || rows < STAR_HERO_MIN_ROWS || level < 1 || isColorSuppressed() || !whale.length) {
+    return starTextRows(input, height)
+  }
+
+  const small = useSmallStarWhale(width, rows)
+  const branded = input.useStarPalette !== false && level >= 2
+  const ink = branded ? STAR_COLORS : {
+    fg: theme.brandColor, accent: theme.secondary, text: theme.primary, muted: theme.muted,
+    key: theme.secondary, bar: theme.dim, sky: theme.secondary, gold: theme.warning,
+  }
+  const label = (text: string, tone: string) => color(text, tone, { bold: true })
+  const rule = (n: number) => color('─'.repeat(Math.floor(n / displayWidth('─'))), ink.bar)
+  const subtitle = (space: string) => label('天枢', ink.key)
+    + color(`${space}/${space}`, branded ? '#7877a1' : ink.muted)
+    + label(STAR_TITLE_ART.mini.subtitle[0]!, ink.text)
+  const keycap = (key: string, hint: string) =>
+    (branded ? bg(STAR_COLORS.chip) : '') + label(` ${key} `, ink.key) + '  ' + label(hint, ink.text)
+
+  // 横向以原稿宽度居中，纵向以鲸鱼画布为锚。坐标从画布左上角起算。
+  const dx = Math.floor((width - (small ? 80 : 116)) / 2)
+  const dy = Math.floor((height - whale.length) / 2)
+  const lines = Array.from({ length: height }, (): { x: number; text: string }[] => [])
+  const put = (x: number, y: number, text: string) => lines[dy + y]?.push({ x: dx + x, text })
+  const whaleWidth = small ? STAR_SMALL_WHALE_COLS : STAR_WHALE_COLS
+  const indent = Math.floor((width - whaleWidth) / 2)
+  whale.forEach((row, i) => {
+    // 将画内透明前缀转为位置，允许星芒落在左侧，不能改变鲸鱼内部构图。
+    const line = stripIndent(row, indent)
+    const pixels = line.trimStart()
+    if (pixels) put((small ? 3 : 4) + line.length - pixels.length, i, pixels)
+  })
+
+  if (small) {
+    put(7, 2, color('✦', ink.key))
+    put(11, 1, color('·', ink.accent))
+    put(27, 10, color('·', ink.sky))
+    const title = label(STAR_TITLE_ART.mini.title[0]!, ink.fg) + label(' ▄    ', ink.accent)
+    put(38, 1, title + subtitle('  '))
+    put(38, 3, rule(37))
+    STAR_ACTIONS.forEach(([key, , hint], i) => put(38, 5 + 2 * i, keycap(key, hint)))
+  } else {
+    put(9, 3, color('✦', ink.accent))
+    put(16, 1, color('·', branded ? '#9886db' : ink.muted))
+    put(7, 7, color('·', ink.sky))
+    put(13, 5, color('·', ink.muted))
+    put(35, 1, color('✧', ink.key))
+    put(48, 5, color('·', ink.accent))
+    put(38, 15, color('✦', branded ? '#8076ba' : ink.muted))
+    put(44, 13, color('·', ink.sky))
+    put(20, 2, color('·', ink.sky))
+    const art = STAR_TITLE_ART.standard
+    art.title.forEach((line, i) => put(56, 1 + i, color(line, ink.fg)))
+    put(56 + art.width + 1, art.title.length, color('▄', ink.accent))
+    put(52, 8, rule(13))
+    put(68, 8, subtitle('   '))
+    put(99, 8, rule(13))
+    STAR_ACTIONS.forEach(([key, hint], i) => put(56 + 30 * (i % 2), 12 + 2 * Math.floor(i / 2), keycap(key, hint)))
+  }
+  if (!input.env.hasApiKey) put(small ? 38 : 56, small ? 13 : 16, color(STAR_KEY_GUIDE, ink.gold))
+
+  return lines.map(parts => {
+    let cursor = 0
+    let row = ''
+    for (const { x, text } of parts.sort((a, b) => a.x - b.x)) {
+      if (x < cursor) continue
+      row += ' '.repeat(x - cursor) + text
+      cursor = x + displayWidth(text)
+    }
+    return truncateToDisplayWidth(row, width)
   })
 }
 
 /**
- * blue 模式欢迎英雄区（默认风格）：左蓝鲸抱星 + 右标题块
+ * blue 模式欢迎英雄区：左蓝鲸抱星 + 右标题块
  * （DeepSeek / Harness / @tianshu·版本 / Tips / 环境行）zip。
  * 宽档使用 ANSI Shadow；中窄档使用简洁 DeepSeek / Harness 文字 lockup，
  * full 宽度档不用双宽块字符 ANSI Shadow。布局/降级矩阵见

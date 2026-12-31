@@ -8,10 +8,12 @@
  */
 
 import chalk from 'chalk'
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isColorSuppressed, setColorSuppressed } from '../src/engine/ansi.js'
 import {
   formatStarWhaleLogo,
+  STAR_SMALL_WHALE_COLS,
+  STAR_SMALL_WHALE_ROWS,
   STAR_WHALE_COLS,
   STAR_WHALE_MIN_COLS,
   STAR_WHALE_MIN_ROWS,
@@ -24,9 +26,11 @@ import { displayWidth } from '../src/width.js'
 const savedSuppressed = isColorSuppressed()
 const savedLevel = chalk.level
 beforeEach(() => {
+  vi.stubEnv('RIVET_AMBIGUOUS_WIDTH', 'narrow')
   setColorSuppressed(false)
   chalk.level = 3
 })
+afterEach(() => vi.unstubAllEnvs())
 afterAll(() => {
   setColorSuppressed(savedSuppressed)
   chalk.level = savedLevel
@@ -38,17 +42,10 @@ function plain(lines: readonly string[]): string[] {
 
 /** 出画基准输入（宽敞终端 + truecolor）。 */
 function input(over: Partial<Parameters<typeof formatStarWhaleLogo>[0]> = {}) {
-  return { width: 100, rows: 40, colorLevel: 3, ...over }
+  return { width: 116, rows: 30, colorLevel: 3, ...over }
 }
 
 describe('formatStarWhaleLogo（降级矩阵）', () => {
-  const savedAmbiguous = process.env.RIVET_AMBIGUOUS_WIDTH
-
-  afterEach(() => {
-    if (savedAmbiguous === undefined) delete process.env.RIVET_AMBIGUOUS_WIDTH
-    else process.env.RIVET_AMBIGUOUS_WIDTH = savedAmbiguous
-  })
-
   it(`窄屏（width < ${STAR_WHALE_MIN_COLS}）→ 空数组`, () => {
     expect(formatStarWhaleLogo(input({ width: STAR_WHALE_MIN_COLS - 1 }))).toEqual([])
   })
@@ -62,16 +59,24 @@ describe('formatStarWhaleLogo（降级矩阵）', () => {
   })
 
   it('legacy conhost（ambiguous full 档）→ 横向成对采样出图且宽度守恒', () => {
-    process.env.RIVET_AMBIGUOUS_WIDTH = 'full'
+    vi.stubEnv('RIVET_AMBIGUOUS_WIDTH', 'full')
     const lines = formatStarWhaleLogo(input())
-    expect(lines).toHaveLength(STAR_WHALE_ROWS)
+    expect(lines).toHaveLength(STAR_SMALL_WHALE_ROWS)
     expect(lines.some(line => /[▀▄█]/.test(line))).toBe(true)
-    for (const line of lines) expect(displayWidth(line)).toBeLessThanOrEqual(100)
+    for (const line of lines) expect(displayWidth(line)).toBeLessThanOrEqual(116)
   })
 
   it('门禁边界值恰好满足 → 出画', () => {
     const lines = formatStarWhaleLogo(input({ width: STAR_WHALE_MIN_COLS, rows: STAR_WHALE_MIN_ROWS }))
-    expect(lines.length).toBe(STAR_WHALE_ROWS)
+    expect(lines.length).toBe(STAR_SMALL_WHALE_ROWS)
+  })
+
+  it('80×24 的 30×12 缩略鲸鱼居中，保留眼睛与高光', () => {
+    const lines = formatStarWhaleLogo(input({ width: 80, rows: 24 }))
+    expect(lines).toHaveLength(12)
+    expect(plain(lines)[6]![25 + 14]).toBe('▀')
+    expect(lines[6]).toContain('48;2;226;221;242')
+    for (const line of lines) expect(displayWidth(line)).toBeLessThanOrEqual(55)
   })
 })
 
@@ -92,7 +97,8 @@ describe('formatStarWhaleLogo（半块渲染与宽度守恒）', () => {
   it('宽度守恒 + 居中：width 48–120 全扫，每行 ≤ width 且首列缩进符合居中', () => {
     for (let width = STAR_WHALE_MIN_COLS; width <= 120; width++) {
       const lines = formatStarWhaleLogo(input({ width }))
-      const indent = Math.floor((width - STAR_WHALE_COLS) / 2)
+      const cols = lines.length === STAR_WHALE_ROWS ? STAR_WHALE_COLS : STAR_SMALL_WHALE_COLS
+      const indent = Math.floor((width - cols) / 2)
       for (const line of lines) {
         expect(displayWidth(line)).toBeLessThanOrEqual(width)
         const text = plain([line])[0]!

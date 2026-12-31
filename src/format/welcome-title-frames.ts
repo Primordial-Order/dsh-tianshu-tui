@@ -1,11 +1,11 @@
 /**
  * 生成物：scripts/generate-welcome-title.mjs 产出，勿手改。
  *
- * 欢迎页标题艺术字（figlet，生成期固化，运行时零依赖）：
- * - STAR_TITLE_ART：star 风格，standard = Standard 字体宽档，mini = Mini 窄档。
- * - BLUE_TITLE_ART：blue 风格（默认），wide = ANSI Shadow 宽档、mid =
+ * 欢迎页标题艺术字（生成期固化，运行时零依赖）：
+ * - STAR_TITLE_ART：star 风格，standard = 半块像素字，mini = 文字。
+ * - BLUE_TITLE_ART：blue 风格，wide = ANSI Shadow 宽档、mid =
  *   Standard 中档（宽/中档副标纯文本），mini = Mini 窄档。
- * welcome.ts 按右栏宽度选档（放不下窄档则整体回落 retro）。换字体/文本改
+ * welcome.ts 按右栏宽度选档（放不下窄档则回落紧凑单列）。换字体/文本改
  * ARTS 后重跑本脚本。
  */
 
@@ -23,34 +23,25 @@ export interface StarTitleArtVariant {
 export const STAR_TITLE_ART: { readonly standard: StarTitleArtVariant; readonly mini: StarTitleArtVariant } = {
   standard: {
     title: [
-    '  ____                 ____            _    ____',
-    ' |  _ \\  ___  ___ _ __/ ___|  ___  ___| | __\\ \\ \\',
-    ' | | | |/ _ \\/ _ \\ \'_ \\___ \\ / _ \\/ _ \\ |/ / \\ \\ \\',
-    ' | |_| |  __/  __/ |_) |__) |  __/  __/   <  / / /',
-    ' |____/ \\___|\\___| .__/____/ \\___|\\___|_|\\_\\/_/_/',
-    '                 |_|',
+    '███████ ████  ▄███▄  ██▄  ██ ▄█████ ██  ██ ██  ██',
+    '  ███    ██  ██   ██ ███▄ ██ ██     ██  ██ ██  ██',
+    '  ███    ██  ██▄▄▄██ ██ █▄██ ▀████▄ ██████ ██  ██',
+    '  ███    ██  ██▀▀▀██ ██  ███     ██ ██  ██ ██  ██',
+    '  ███   ████ ██   ██ ██   ██ █████▀ ██  ██ ▀████▀',
   ],
     subtitle: [
-    '   __  _   _                                 __',
-    '  / / | | | | __ _ _ __ _ __   ___  ___ ___  \\ \\',
-    ' / /  | |_| |/ _` | \'__| \'_ \\ / _ \\/ __/ __|  \\ \\',
-    ' \\ \\  |  _  | (_| | |  | | | |  __/\\__ \\__ \\  / /',
-    '  \\_\\ |_| |_|\\__,_|_|  |_| |_|\\___||___/___/ /_/',
+    'DeepSeek Harness',
   ],
-    width: 50,
+    width: 49,
   },
   mini: {
     title: [
-    '  _               __',
-    ' | \\  _   _  ._  (_   _   _  |  \\\\',
-    ' |_/ (/_ (/_ |_) __) (/_ (/_ |< //',
-    '             |',
+    'TIANSHU',
   ],
     subtitle: [
-    ' /   |_|  _. ._ ._   _   _  _   \\',
-    ' \\   | | (_| |  | | (/_ _> _>   /',
+    'DeepSeek Harness',
   ],
-    width: 34,
+    width: 16,
   },
 }
 

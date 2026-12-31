@@ -9,7 +9,7 @@
  * 还原参考图观感，亮色主题仍可读。固定品牌色（不随主题变），同 whale.ts 先例。
  */
 import chalk from 'chalk'
-import { hexToRgb, rgbToAnsi16Name } from '../engine/ansi.js'
+import { hexToRgb, isColorSuppressed, rgbToAnsi16Name } from '../engine/ansi.js'
 import { ambiguousWidthMode } from '../width.js'
 import { blitPixelGrid } from './pixel-grid.js'
 import {
@@ -26,8 +26,24 @@ export const STAR_WHALE_ROWS = STAR_WHALE_PIXEL_ROWS / 2
 
 /** 出画最小终端列数（含两侧呼吸空间）。 */
 export const STAR_WHALE_MIN_COLS = 56
-/** 出画最小终端行数（画 21 行 + 少量呼吸；整块门槛由 welcome star hero 门禁）。 */
+/** 24 行终端为小鲸预留 12 行，另留顶栏、输入和状态区。 */
 export const STAR_WHALE_MIN_ROWS = 24
+export const STAR_SMALL_WHALE_COLS = 30
+export const STAR_SMALL_WHALE_ROWS = Math.round(STAR_WHALE_ROWS * STAR_SMALL_WHALE_COLS / STAR_WHALE_COLS)
+
+/** 像素中心最近邻采样，保留原图调色板。补回缩略时被跳过的眼睛高光。 */
+const SMALL_WHALE = Array.from({ length: STAR_SMALL_WHALE_ROWS * 2 }, (_, y) => {
+  const row = STAR_WHALE_FRAME_ROWS[Math.floor((y + 0.5) * STAR_WHALE_ROWS / STAR_SMALL_WHALE_ROWS)]!
+  return Array.from({ length: STAR_SMALL_WHALE_COLS }, (_, x) => {
+    if (y === 13 && x === 14) return '3'
+    return row[Math.floor((x + 0.5) * STAR_WHALE_COLS / STAR_SMALL_WHALE_COLS)]
+  }).join('')
+})
+
+/** 44 列鲸鱼与像素标题同档；双宽块字符环境保留小鲸，标题改用文字。 */
+export function useSmallStarWhale(width: number, rows: number): boolean {
+  return width < 114 || rows < 28 || ambiguousWidthMode() === 'full'
+}
 
 /** 图例字符（hex 位）→ 品牌 hex：索引 0 透明，1–F 取生成物调色板（level ≥2 轨）。 */
 const PALETTE_HEX: Readonly<Record<string, string>> = Object.fromEntries(
@@ -55,7 +71,7 @@ export interface FormatStarWhaleLogoInput {
 }
 
 /**
- * 抱星鲸鱼像素画：返回在 width 内水平居中的 ANSI 行数组（STAR_WHALE_ROWS 行）。
+ * 抱星鲸鱼像素画：返回在 width 内水平居中的 ANSI 行数组（大鲸 17 行，小鲸 12 行）。
  * 窄屏、矮屏或无色终端返回空数组；双列块字符终端横向成对采样，
  * 以较低横向分辨率保留构图和显示宽度。
  * @param input - 终端尺寸与颜色能力等级。
@@ -63,14 +79,16 @@ export interface FormatStarWhaleLogoInput {
  */
 export function formatStarWhaleLogo(input: FormatStarWhaleLogoInput): string[] {
   const level = input.colorLevel ?? chalk.level
-  if (level < 1) return []
+  if (level < 1 || isColorSuppressed()) return []
   if (input.width < STAR_WHALE_MIN_COLS || input.rows < STAR_WHALE_MIN_ROWS) return []
 
   const full = ambiguousWidthMode() === 'full'
-  const indent = Math.max(0, Math.floor((input.width - STAR_WHALE_COLS) / 2))
+  const small = useSmallStarWhale(input.width, input.rows)
+  const cols = small ? STAR_SMALL_WHALE_COLS : STAR_WHALE_COLS
+  const indent = Math.max(0, Math.floor((input.width - cols) / 2))
   return blitPixelGrid({
-    grid: STAR_WHALE_FRAME_ROWS,
-    cols: STAR_WHALE_COLS,
+    grid: small ? SMALL_WHALE : STAR_WHALE_FRAME_ROWS,
+    cols,
     palette: level >= 2 ? PALETTE_HEX : PALETTE_ANSI16,
     indent,
     xScale: full ? 2 : 1,

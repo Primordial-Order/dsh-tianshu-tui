@@ -2,10 +2,9 @@
 /**
  * 欢迎页标题艺术字生成管线（scripts/generate-welcome-title.mjs）。
  *
- * figlet（devDependency，仅生成期使用）→ src/format/welcome-title-frames.ts：
- * - STAR_TITLE_ART：star 欢迎页（紫鲸），Standard 宽档 / Mini 窄档，
- *   文本 DeepSeek» 主标 + < Harness > 副标（figlet 艺术字）。
- * - BLUE_TITLE_ART：blue 欢迎页（蓝鲸，默认风格），ANSI Shadow 宽档 /
+ * 生成 src/format/welcome-title-frames.ts：
+ * - STAR_TITLE_ART：star 欢迎页（紫鲸），半块像素字宽档 / 清晰文字窄档。
+ * - BLUE_TITLE_ART：blue 欢迎页（蓝鲸），ANSI Shadow 宽档 /
  *   Standard 中档 / Mini 窄档（宽/中档副标为纯文本行：大标题 + 小字副标
  *   的参考观感；字号诉求经实机验证以可辨认为准——同族 ANSI Compact 的
  *   e/k 字形不可辨认，已弃用）。
@@ -22,18 +21,42 @@ import figlet from 'figlet'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const OUTPUT = resolve(ROOT, 'src/format/welcome-title-frames.ts')
 
+// TIANSHU：每格上下两个像素，字高十像素。右侧紫色方点单独绘制。
+const STAR_GLYPHS = {
+  T: '1111111/1111111/0011100/0011100/0011100/0011100/0011100/0011100/0011100/0011100',
+  I: '1111/1111/0110/0110/0110/0110/0110/0110/1111/1111',
+  A: '0011100/0111110/1100011/1100011/1100011/1111111/1111111/1100011/1100011/1100011',
+  N: '1100011/1110011/1110011/1111011/1101011/1101111/1100111/1100111/1100011/1100011',
+  S: '011111/111111/110000/110000/111110/011111/000011/000011/111111/111110',
+  H: '110011/110011/110011/110011/111111/111111/110011/110011/110011/110011',
+  U: '110011/110011/110011/110011/110011/110011/110011/110011/111111/011110',
+}
+
+function pixelTitle(text) {
+  const glyphs = [...text].map(ch => STAR_GLYPHS[ch].split('/'))
+  const rows = Math.ceil(Math.max(...glyphs.map(g => g.length)) / 2)
+  return Array.from({ length: rows }, (_, i) => glyphs.map(glyph =>
+    [...glyph[0]].map((_, x) => {
+      const top = glyph[2 * i]?.[x] === '1'
+      const bottom = glyph[2 * i + 1]?.[x] === '1'
+      return top ? (bottom ? '█' : '▀') : (bottom ? '▄' : ' ')
+    }).join(''),
+  ).join(' ').trimEnd())
+}
+
 /** 各风格标题配置：texts + 档位（宽→窄，运行时取首个放得下的档）。
  * plainSubtitleTiers 列出的档副标不走 figlet（纯文本单行：大标题 + 小字
  * 副标的参考观感，且 ANSI 系全艺术字副标过宽）。 */
 const ARTS = [
   {
     exportName: 'STAR_TITLE_ART',
-    title: 'DeepSeek»',
-    subtitle: '< Harness >',
+    title: 'TIANSHU',
+    subtitle: 'DeepSeek Harness',
     tiers: [
-      ['standard', 'Standard'],
-      ['mini', 'Mini'],
+      ['standard', 'pixel'],
+      ['mini', 'text'],
     ],
+    plainSubtitleTiers: ['standard', 'mini'],
   },
   {
     exportName: 'BLUE_TITLE_ART',
@@ -50,6 +73,8 @@ const ARTS = [
 
 /** figlet 渲染 → 去尾空格行数组（去纯空尾行，保留行首结构）。 */
 function render(text, font) {
+  if (font === 'pixel') return pixelTitle(text)
+  if (font === 'text') return [text]
   const lines = figlet.textSync(text, { font }).split('\n').map((l) => l.replace(/\s+$/u, ''))
   while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop()
   while (lines.length > 0 && lines[0] === '') lines.shift()
@@ -75,11 +100,11 @@ const emit = (lines) => `[\n${lines.map((l) => `    '${l.replace(/\\/g, '\\\\').
 const source = `/**
  * 生成物：scripts/generate-welcome-title.mjs 产出，勿手改。
  *
- * 欢迎页标题艺术字（figlet，生成期固化，运行时零依赖）：
- * - STAR_TITLE_ART：star 风格，standard = Standard 字体宽档，mini = Mini 窄档。
- * - BLUE_TITLE_ART：blue 风格（默认），wide = ANSI Shadow 宽档、mid =
+ * 欢迎页标题艺术字（生成期固化，运行时零依赖）：
+ * - STAR_TITLE_ART：star 风格，standard = 半块像素字，mini = 文字。
+ * - BLUE_TITLE_ART：blue 风格，wide = ANSI Shadow 宽档、mid =
  *   Standard 中档（宽/中档副标纯文本），mini = Mini 窄档。
- * welcome.ts 按右栏宽度选档（放不下窄档则整体回落 retro）。换字体/文本改
+ * welcome.ts 按右栏宽度选档（放不下窄档则回落紧凑单列）。换字体/文本改
  * ARTS 后重跑本脚本。
  */
 
