@@ -144,11 +144,11 @@
     "@types/js-yaml": "^4.0.9",
     "@types/node": "24",
     "@vitest/coverage-v8": "^4.1.12",
-    "figlet": "^1.11.4",
+    "figlet": "^1.13.2",
     "js-yaml": "^4.3.3",
-    "oxlint": "^1.78.0",
-    "tsdown": "0.22.14",
-    "typescript": "^7.0.2",
+    "oxlint": "^1.100.0",
+    "tsdown": "0.23.13",
+    "typescript": "^7.1.2",
     "vitest": "^4.1.10"
   },
   "dependencies": {
