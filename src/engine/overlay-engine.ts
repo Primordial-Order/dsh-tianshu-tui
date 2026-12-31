@@ -18,7 +18,7 @@
  */
 
 import type { WriteStream } from 'node:tty'
-import { ANSI, cursorTo } from './ansi.js'
+import { ANSI, cursorTo, paintSurface } from './ansi.js'
 
 /** overlay 标识。内置名之外允许任意字符串（扩展 overlay）。 */
 export type OverlayId = string
@@ -52,6 +52,8 @@ export interface OverlayEngineOptions {
   stdout: WriteStream
   /** 当前终端尺寸获取函数（每次渲染时调用） */
   getSize: () => { cols: number; rows: number }
+  /** 逐帧读取当前主题，选择器实时预览和切换无需重建引擎。 */
+  getSurface?: (id: OverlayId) => string | undefined
   /** 进入 alt screen（overlay 激活）时触发——调用方据此暂停主屏污染检测。 */
   onEnterAltScreen?: () => void
   /** 退出 alt screen（overlay 关闭）时触发——调用方据此恢复主屏污染检测。 */
@@ -65,6 +67,7 @@ export interface OverlayEngineOptions {
 export class OverlayEngine {
   private stdout: WriteStream
   private getSize: () => { cols: number; rows: number }
+  private readonly getSurface: OverlayEngineOptions['getSurface']
   private onEnterAltScreen?: () => void
   private onExitAltScreen?: () => void
   private active: OverlayId | null = null
@@ -78,6 +81,7 @@ export class OverlayEngine {
   constructor(options: OverlayEngineOptions) {
     this.stdout = options.stdout
     this.getSize = options.getSize
+    this.getSurface = options.getSurface
     if (options.onEnterAltScreen !== undefined) this.onEnterAltScreen = options.onEnterAltScreen
     if (options.onExitAltScreen !== undefined) this.onExitAltScreen = options.onExitAltScreen
   }
@@ -208,12 +212,12 @@ export class OverlayEngine {
 
     const { cols, rows } = this.getSize()
     const lines = renderer.render(cols, rows)
+    const surface = this.getSurface?.(activeId)
 
     // 目标帧：定长 rows，超出内容行的位置补空串（与全屏擦除语义一致）。
     const desired: string[] = new Array<string>(rows)
     for (let i = 0; i < rows; i++) {
-      const line = lines[i]
-      desired[i] = i < lines.length && line !== undefined ? line : ''
+      desired[i] = paintSurface(lines[i] ?? '', surface)
     }
 
     // 首帧 / 尺寸变化 / 缓存作废 → 全量重绘（从 (1,1) 逐行擦除+写入）。

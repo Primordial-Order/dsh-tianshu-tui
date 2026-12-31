@@ -32,6 +32,8 @@ export interface CommittedEntry {
 /** CommitEngine 构造参数。 */
 export interface CommitEngineOptions {
   stdout: WriteStream
+  /** 写屏前装饰，入参已补齐换行，不影响 pager 原文。 */
+  present?: (text: string) => string
   /** 是否在每次 write 后立即 drain */
   flush?: boolean
   /** Scrollback buffer 行数上限（超出后丢弃最旧条目）。默认 1000。 */
@@ -44,6 +46,7 @@ export interface CommitEngineOptions {
  */
 export class CommitEngine {
   private stdout: WriteStream
+  private readonly present: CommitEngineOptions['present']
   private flush: boolean
   /**
    * Scrollback buffer: 累积所有已提交文本，供 pager overlay 读取。
@@ -54,6 +57,7 @@ export class CommitEngine {
 
   constructor(options: CommitEngineOptions) {
     this.stdout = options.stdout
+    this.present = options.present
     this.flush = options.flush ?? false
     const cap = options.scrollbackMaxLines ?? DEFAULT_SCROLLBACK_MAX_LINES
     this.buffer = createRingBuffer<string>(Math.max(1, cap))
@@ -82,7 +86,7 @@ export class CommitEngine {
     if (!content.endsWith('\n')) content += '\n'
     if (entry.trailingNewline) content += '\n'
     this.buffer.push(content.trimEnd())
-    this.stdout.write(content)
+    this.stdout.write(this.present?.(content) ?? content)
   }
 
   /**
@@ -98,7 +102,7 @@ export class CommitEngine {
       this.buffer.push(line.trimEnd())
       buf += line
     }
-    this.stdout.write(buf)
+    if (buf) this.stdout.write(this.present?.(buf) ?? buf)
   }
 
   /**

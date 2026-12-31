@@ -22,6 +22,7 @@ export interface OverlayControllerOptions {
   stdout: WriteStream
   /** 当前终端尺寸获取函数（每次渲染时调用）。 */
   getSize: () => { cols: number; rows: number }
+  getSurface?: (id: OverlayId) => string | undefined
   /** LiveEngine：overlay 激活（alt screen）期间暂停 CPR 污染检测，退出时恢复。 */
   live: Pick<LiveEngine, 'suppressProbe' | 'resumeProbe'>
   /** overlay 激活/退出回调（供上层暂停 live 渲染/ticker 等）。 */
@@ -39,6 +40,7 @@ export class OverlayController {
     this.engine = new OverlayEngine({
       stdout: options.stdout,
       getSize: options.getSize,
+      getSurface: options.getSurface,
       onEnterAltScreen: () => {
         options.live.suppressProbe()
         options.onOverlayChange?.(true)

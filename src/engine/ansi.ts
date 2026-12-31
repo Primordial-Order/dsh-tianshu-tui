@@ -297,6 +297,23 @@ export function bg(colorValue: string): string {
   return `\x1B[48;2;${rgb[0]};${rgb[1]};${rgb[2]}m`
 }
 
+/** 单行底色。保留内嵌的像素和 Diff 色块，仅在其复位时接回外层底色。 */
+export function paintBackground(line: string, background: string): string {
+  const fill = bg(background)
+  if (!fill) return line
+  return fill + line.replace(/\x1b\[(?:0|49)?m/g, reset => reset + fill) + ANSI.RESET
+}
+
+/** 在行首以当前背景擦到行尾，不添加可复制的空格，也不多占一个折行。
+ * 只在输出阶段使用。末尾换行之后的下一行归下一次写入所有。 */
+export function paintSurface(text: string, surface?: string): string {
+  if (!surface || isColorSuppressed()) return text
+  const trailing = text.endsWith('\n')
+  return (trailing ? text.slice(0, -1) : text).split('\n')
+    .map(line => paintBackground(ANSI.ERASE_LINE_END + line, surface))
+    .join('\n') + (trailing ? '\n' : '')
+}
+
 /**
  * 用 ANSI 前景色 + 可选 SGR 属性包裹文本。
  * 始终以 ANSI.RESET 结尾，防止颜色泄露。

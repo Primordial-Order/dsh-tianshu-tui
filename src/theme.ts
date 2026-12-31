@@ -14,6 +14,7 @@
  */
 
 import chalk from 'chalk'
+import { isColorSuppressed } from './engine/ansi.js'
 import {
   THEME_PALETTES,
   type ColorSet,
@@ -26,6 +27,9 @@ export type { ThemeName, ColorSet, ThemeOverrides }
 
 /** 解析后的主题：语义色 token（hex 或 chalk 命名色，随色深轨而定）+ 两个派生色函数。 */
 export interface RivetTheme {
+  /** 紫鲸版式和底色分开控制，用户选用其他调色板时仍沿用版式。 */
+  readonly star?: boolean
+  readonly surface?: string
   primary: string
   secondary: string
   success: string
@@ -44,6 +48,14 @@ export interface RivetTheme {
   toolColor: (toolName: string) => string
   contextColor: (pct: number) => string
 }
+
+/** 天枢深色首屏、会话及命令面板共享的颜色。 */
+export const STAR_COLORS = {
+  bg: '#19192F', deep: '#131427', input: '#22233F', fg: '#F7F6FF',
+  text: '#DFE3F8', muted: '#A9B1D5', key: '#D7C4FF', chip: '#39345E',
+  bar: '#414268', accent: '#CA9CFF', sky: '#9CCBFF', gold: '#FFDC80',
+  ok: '#75E5B3', bad: '#FF9CA8',
+} as const
 
 /** 内置主题名列表（非空元组，供 /theme 补全与 config schema 枚举）。 */
 export const THEME_NAMES = Object.keys(THEME_PALETTES) as [ThemeName, ...ThemeName[]]
@@ -222,4 +234,32 @@ export function getTheme(colorLevel?: number): RivetTheme {
   const entry = resolveThemeEntry(activeTheme) ?? THEMES.cobalt
   // level 2（256 色）走 truecolor 轨：ansi.ts fg() 会现场量化为 38;5。
   return level >= 2 ? entry.truecolor : entry.fallback
+}
+
+const starTheme: RivetTheme = {
+  ...buildTheme({
+    primary: STAR_COLORS.sky, secondary: STAR_COLORS.accent,
+    success: STAR_COLORS.ok, warning: STAR_COLORS.gold, error: STAR_COLORS.bad,
+    dim: STAR_COLORS.muted, pulseQuiet: STAR_COLORS.bar,
+    pulseActive: STAR_COLORS.accent, pulseAlert: STAR_COLORS.bad,
+  }, {
+    userColor: STAR_COLORS.text, assistantColor: STAR_COLORS.accent,
+    brandColor: STAR_COLORS.fg, muted: STAR_COLORS.muted, systemColor: STAR_COLORS.muted,
+  }),
+  star: true, surface: STAR_COLORS.bg,
+}
+
+const starLayouts = new WeakMap<RivetTheme, RivetTheme>()
+
+/** 只为自动暗色启用专用底色。显式 graphite、亮色、自定义主题和 16 色均保留原色。 */
+export function getUiTheme(star: boolean, automatic: boolean, level = chalk.level): RivetTheme {
+  const base = getTheme(level)
+  if (!star) return base
+  if (automatic && activeTheme === 'graphite' && level >= 2 && !isColorSuppressed()) return starTheme
+  let layout = starLayouts.get(base)
+  if (!layout) {
+    layout = { ...base, star: true }
+    starLayouts.set(base, layout)
+  }
+  return layout
 }
